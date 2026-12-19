@@ -1,0 +1,115 @@
+---
+import { media } from '../site';
+import { workflow } from '../content/zh';
+---
+<fieldset class="platform">
+  <legend class="sr-only">选择质检流程</legend>
+  {workflow.map((_, index) => (
+    <input class="sr-only" type="radio" name="phase" id={`phase-${index}`} aria-describedby={`step-${index}`} checked={index === 0} />
+  ))}
+  <div class="phases">
+    {workflow.map((step, index) => (
+      <label for={`phase-${index}`}><span>0{index + 1}</span>{step.name}</label>
+    ))}
+  </div>
+  {workflow.map((step, index) => (
+    <div class="phase" data-phase={index}>
+      <figure>
+        <img src={media(`/images/${step.image}.webp`)} alt="" loading="lazy" width={index ? 1672 : 1536} height={index ? 941 : 1024} />
+        <div class="target" aria-hidden="true"></div>
+        <figcaption><span>{step.caption}</span>流程示意</figcaption>
+      </figure>
+      <div class="description" id={`step-${index}`}>
+        <h3>{step.title}</h3>
+        <p>{step.body}</p>
+      </div>
+    </div>
+  ))}
+</fieldset>
+
+<style>
+  .platform {
+    display: grid;
+    grid-template-columns: 56% 1fr;
+    grid-template-rows: 1fr 1fr;
+    align-items: center;
+    column-gap: 6%;
+    margin-top: clamp(40px, 4vw, 66px);
+    min-width: 0;
+  }
+  .phases {
+    display: flex;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+    justify-content: space-between;
+    border-bottom: 1px solid #cbd3db;
+    margin-bottom: 38px;
+  }
+  label {
+    padding: 16px 0;
+    position: relative;
+    font-size: clamp(16px, 1.35vw, 22px);
+    font-weight: 550;
+    color: #667281;
+    cursor: pointer;
+    transition: color .2s;
+  }
+  label span { display: inline-block; font-size: .72em; margin-right: .75em; font-weight: 450; }
+  label::after {
+    content: ''; height: 3px; background: var(--brand); position: absolute;
+    inset: auto 0 -1px; transform: scaleX(0); transition: transform .25s;
+  }
+  label:hover { color: var(--text); }
+  .phase { display: none; }
+  #phase-0:checked ~ .phase[data-phase="0"],
+  #phase-1:checked ~ .phase[data-phase="1"],
+  #phase-2:checked ~ .phase[data-phase="2"] { display: contents; }
+  #phase-0:focus-visible ~ .phases [for="phase-0"],
+  #phase-1:focus-visible ~ .phases [for="phase-1"],
+  #phase-2:focus-visible ~ .phases [for="phase-2"] { outline: 3px solid var(--brand); outline-offset: 4px; }
+  #phase-0:checked ~ .phases [for="phase-0"],
+  #phase-1:checked ~ .phases [for="phase-1"],
+  #phase-2:checked ~ .phases [for="phase-2"] { color: var(--text); }
+  #phase-0:checked ~ .phases [for="phase-0"]::after,
+  #phase-1:checked ~ .phases [for="phase-1"]::after,
+  #phase-2:checked ~ .phases [for="phase-2"]::after { transform: scaleX(1); }
+  figure {
+    grid-area: 1/1/3/2; aspect-ratio: 1.55; position: relative; overflow: hidden;
+    background: var(--canvas); color: white; border-radius: 14px;
+  }
+  figure img { width: 100%; height: 100%; object-fit: cover; object-position: right; animation: develop .5s ease; }
+  @keyframes develop { from { opacity: .35; } }
+  .target {
+    --edge: linear-gradient(var(--brand), var(--brand));
+    position: absolute; width: 20%; height: 22%; left: 48%; top: 54%;
+    background: var(--edge) left top, var(--edge) left bottom, var(--edge) right top, var(--edge) right bottom,
+                var(--edge) left top, var(--edge) left bottom, var(--edge) right top, var(--edge) right bottom;
+    background-repeat: no-repeat;
+    background-size: 14px 2px, 14px 2px, 14px 2px, 14px 2px, 2px 14px, 2px 14px, 2px 14px, 2px 14px;
+  }
+  #phase-1:checked ~ .phase .target { width: 15%; left: 49%; top: 41%; }
+  #phase-2:checked ~ .phase .target { left: 48%; top: 55%; }
+  figcaption {
+    display: flex; justify-content: space-between; align-items: center; position: absolute;
+    inset: auto 0 0; background: linear-gradient(transparent, #01060be8); color: #c7cdd3;
+    padding: 10% 5% 4%; font-size: .79rem; letter-spacing: .04em;
+  }
+  figcaption span { color: white; display: flex; align-items: center; gap: .65em; }
+  figcaption span::before { content: ''; height: 6px; width: 6px; border-radius: 50%; background: var(--brand); }
+  .description { grid-area: 2/2; align-self: start; animation: enter .5s ease both; }
+  .description p { color: var(--muted); margin-top: 16px; line-height: 1.95; font-size: clamp(16px, 1.18vw, 20px); }
+  @media (max-width: 1020px) {
+    .platform { grid-template-columns: 50% 1fr; gap: 0 5%; grid-template-rows: auto auto; }
+    .phases { margin-bottom: 24px; }
+  }
+  @media (max-width: 800px) {
+    .platform { grid-template-columns: 100%; grid-template-rows: auto auto auto; row-gap: 24px; margin-top: 22px; }
+    .phases { grid-area: 1/1; margin: 0; }
+    figure { grid-area: 2/1; border-radius: 10px; }
+    figcaption { font-size: .72rem; }
+    label span { margin-right: .42em; }
+    .description { grid-area: 3/1; min-height: 8.5em; }
+    .description p { margin-top: 10px; font-size: .95rem; }
+  }
+</style>

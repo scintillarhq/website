@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CtaButton from '../../components/CtaButton.astro';
+import PageHero from '../../components/PageHero.astro';
+import Arrow from '../../components/Arrow.astro';
+import Reveal from '../../components/Reveal.astro';
+import { about, company } from '../../content/zh';
+---
+<BaseLayout title={about.title} description={about.lead}>
+  <PageHero label="中国 · 深圳" title={about.title} lead={about.lead} image="shenzhen">
+    <CtaButton source="contact" label={about.ctaLabel} />
+  </PageHero>
+  <section class="section wrap">
+    <Reveal>
+      <div class="contact">
+        <div>
+          <p class="eyebrow">{company.nameEn}</p>
+          <h2>{company.nameZh}</h2>
+        </div>
+        <dl>
+          <div>
+            <dt>业务邮箱</dt>
+            <dd><a class="text-link" href={`mailto:${company.email}`}>{company.email}<Arrow direction="out" /></a></dd>
+          </div>
+          <div>
+            <dt>办公地址</dt>
+            <dd>{company.address}</dd>
+          </div>
+        </dl>
+      </div>
+    </Reveal>
+  </section>
+</BaseLayout>
+
+<style>
+  .contact { display: grid; grid-template-columns: 1fr 1fr; gap: 6%; }
+  h2 { font-size: clamp(24px, 2.36vw, 42px); }
+  dl div { padding: 22px 0; border-top: 1px solid var(--line); }
+  dt { color: var(--muted); font-size: .9rem; }
+  dd { margin-top: 7px; font-size: clamp(16px, 1.3vw, 22px); line-height: 1.75; text-wrap: pretty; }
+  .text-link { padding-block: 0 5px; }
+  @media (max-width: 900px) {
+    .contact { grid-template-columns: 1fr; gap: 40px; }
+    dl div:last-child { padding-bottom: 0; }
+  }
+</style>

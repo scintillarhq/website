@@ -31,9 +31,18 @@ Specs and change artifacts live in `openspec/`. Keep that directory as the share
 
 ### Mandatory workflow (requirements & bug fixes)
 
-All **feature requests** and **bug fixes** MUST go through the **full OpenSpec flow** (propose → artifacts → apply → verify/archive as appropriate). Do not jump straight to code edits for those requests.
+All **feature requests** and **bug fixes** MUST go through the **full OpenSpec flow**. Do not jump straight to code edits for those requests.
 
-**Exception:** If the user **explicitly** names an OpenSpec skill/command (e.g. `/openspec-explore`, `/openspec-apply-change`, `openspec-propose`), follow that skill as specified and do not substitute a different OpenSpec entry point.
+**When the work needs code changes**, run the flow **end-to-end in one continuous pass** without stopping to ask the user to “apply” or “archive”:
+
+1. **Propose** — create the change and all planning artifacts
+2. **Apply** — implement tasks and land the code
+3. **Verify** — check the implementation against the change and its tests
+4. **Archive** — sync delta specs (recommended) and archive the change
+
+Do **not** stop after planning-only artifacts when implementation is clearly in scope. State each auto-chosen option briefly and continue.
+
+**Exception:** If the user **explicitly** names an OpenSpec skill/command (e.g. `/openspec-explore`, `/openspec-apply-change`, `openspec-propose`, `/openspec-archive-change`), follow that skill as specified and do not substitute a different OpenSpec entry point. Pure explore / planning-only asks still stop at artifacts.
 
 ### Risk & confirmation
 
@@ -45,6 +54,8 @@ When OpenSpec (or related skills) presents options:
 | **High** | Stop and get **explicit human confirmation** before proceeding. |
 
 Treat as **high risk** when the choice would materially affect: production data, auth/security, public API contracts, irreversible migrations, billing, or broad breaking changes. Everything else defaults to **low risk** (take the recommendation and continue).
+
+**Default for this repo’s OpenSpec gates** (schema choice, sync-now vs skip, archive prompts, low-risk design alternatives): always take the **recommended** option and proceed — do not pause for confirmation unless the choice is **high risk** as defined above.
 
 ## Updating agent tooling
 

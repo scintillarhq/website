@@ -1,0 +1,21 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro'
+import {company} from '../../content/zh'
+import {notice, retention, approved} from '../../site'
+---
+<BaseLayout title="隐私政策">
+<div class="dark strip"></div>
+<article class="wrap section">
+<p class="eyebrow">业务咨询 · {approved?notice:'预览稿'}</p>
+<h1>隐私政策</h1>
+<h2>我们如何处理您的信息</h2>
+<p>{company.nameZh} 为答复和跟进咨询，收集您填写的姓名、公司及手机或邮箱。您可以自愿填写行业、咨询方向和留言。我们还会记录咨询入口、提交时间、政策版本与确认时间。请勿填写无关个人信息或客户机密。</p>
+<h2>谁能看到，保存多久</h2>
+<p>咨询记录保存在公司管理的服务器，供授权成员分派与跟进。内部飞书提醒仅包含编号、时间、入口及需要登录的链接。自提交起最多保存 {retention} 天，目的提前达成时提前删除。备份按周期轮换，恢复前重新执行删除记录。</p>
+<h2>如何联系我们</h2>
+<p>如需查阅、更正、删除个人信息或撤回同意，请发送邮件至 <a href={'mailto:'+company.email}>{company.email}</a>，注明咨询编号或原联系方式。我们将在核实身份后处理并回复。您也可以直接通过邮件咨询。</p>
+</article>
+</BaseLayout>
+<style>
+.strip{height:var(--header)} article{max-width:800px} h1{font-size:44px} h2{font-size:22px;margin:38px 0 12px} p{line-height:2;color:var(--muted)} a{text-decoration:underline}
+</style>

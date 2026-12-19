@@ -1,0 +1,28 @@
+---
+interface Props { items: readonly { title: string; body: string }[] }
+const { items } = Astro.props;
+---
+<ul>
+  {items.map((item, index) => (
+    <li>
+      <span aria-hidden="true">0{index + 1}</span>
+      <h3>{item.title}</h3>
+      <p>{item.body}</p>
+    </li>
+  ))}
+</ul>
+
+<style>
+  ul { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5%; margin-top: clamp(44px, 5vw, 88px); }
+  li { padding-block: 23px 0; border-top: 1px solid #b8c2cc; }
+  span { font-size: .9rem; font-weight: 550; letter-spacing: .04em; display: flex; align-items: center; gap: 12px; }
+  span::before { content: ''; width: 7px; height: 7px; background: var(--brand); }
+  h3 { margin-top: clamp(22px, 2.5vw, 48px); }
+  p { color: var(--muted); margin-top: 14px; line-height: 1.9; }
+  @media (max-width: 760px) {
+    ul { grid-template-columns: 1fr; gap: 30px; }
+    li { display: grid; grid-template-columns: auto 1fr; column-gap: 18px; }
+    h3 { margin-top: 0; }
+    p { grid-column: 2; margin-top: 10px; font-size: .95rem; }
+  }
+</style>

@@ -1,0 +1,36 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHero from '../../components/PageHero.astro';
+import CtaButton from '../../components/CtaButton.astro';
+import PlatformVisual from '../../components/PlatformVisual.astro';
+import Features from '../../components/Features.astro';
+import Reveal from '../../components/Reveal.astro';
+import { products } from '../../content/zh';
+---
+<BaseLayout title={products.title} description={products.platformLead}>
+  <PageHero label="星提莱尔" title={products.platformName} lead={products.platformLead} image="midframe">
+    <CtaButton source="overview" label="咨询产品" />
+    <a class="button button-outline" href="#application">查看应用场景</a>
+  </PageHero>
+  <section class="section wrap">
+    <Reveal>
+      <p class="eyebrow">工作流程</p>
+      <h2>工业智能体如何质检</h2>
+      <PlatformVisual />
+    </Reveal>
+  </section>
+  <section class="section application" id="application">
+    <div class="wrap">
+      <Reveal>
+        <p class="eyebrow">首个应用场景 · 研发中</p>
+        <h2>{products.scene.name}</h2>
+        <p class="lead">{products.scene.lead}</p>
+        <Features items={products.scene.advantages} />
+        <div class="buttons"><CtaButton source="scene" label="咨询检测需求" /></div>
+      </Reveal>
+    </div>
+  </section>
+</BaseLayout>
+<style>
+  .application { background: var(--surface); }
+</style>

@@ -1,0 +1,37 @@
+{
+  "name": "scintillar-inquiries",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.3 <23"
+  },
+  "scripts": {
+    "build": "tsc && npm run admin",
+    "admin": "npm --prefix ../admin run build",
+    "check": "tsc --noEmit && npm --prefix ../admin run check",
+    "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs",
+    "browser": "playwright test",
+    "start": "node dist/server.js",
+    "ops": "node dist/ops.js",
+    "clean-test": "node scripts/clean-test.mjs",
+    "sites": "node scripts/sites.mjs --test",
+    "release": "npm run build && node scripts/release.mjs"
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.6",
+    "@fastify/send": "4.2.1",
+    "csv-parse": "7.0.3",
+    "fastify": "5.12.10",
+    "otpauth": "9.6.0",
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "1.1.0",
+    "@ffprobe-installer/ffprobe": "2.1.2",
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  }
+}

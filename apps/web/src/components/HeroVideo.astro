@@ -1,0 +1,209 @@
+---
+import { company, home } from '../content/zh';
+import { media } from '../site';
+import Arrow from './Arrow.astro';
+import CtaButton from './CtaButton.astro';
+const [prefix, suffix] = company.positioning.split('工业 AI ');
+---
+<section class="hero dark" aria-label="星提莱尔工业智能体" aria-roledescription="场景轮播">
+  <div class="scenes" aria-hidden="true">
+    <div class="scene film current">
+      <img src={media('/images/hero-poster.jpg')} width="2100" height="1080" alt="" fetchpriority="high" />
+      <video muted playsinline loop preload="none" data-src={media('/videos/hero.mp4')}></video>
+    </div>
+    <img class="scene" src={media('/images/optics.webp')} width="1672" height="941" alt="" fetchpriority="low" />
+    <img class="scene midframe" src={media('/images/midframe.webp')} width="1672" height="941" alt="" fetchpriority="low" />
+  </div>
+  <div class="wrap hero-inner">
+    <div class="intro">
+      <p class="eyebrow">{company.nameEn}</p>
+      <h1>{prefix}<br />工业 <span>AI</span> {suffix}</h1>
+      <p class="lead">{home.support.map((phrase) => <span>{phrase}</span>)}</p>
+      <div class="buttons">
+        <CtaButton source="home" />
+        <a href="/products" class="button button-outline">{home.systemCta}<Arrow /></a>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="pagination" hidden>
+        <span class="sr-only" aria-live="polite" data-announcement>第 1 幅，共 {home.scenes.length} 幅，{home.scenes[0]}</span>
+        <span data-index>01</span>
+        <span class="track"><span></span></span>
+        <span class="total">0{home.scenes.length}</span>
+      </div>
+      <a href="#workflow" class="scroll" aria-label="向下探索工业智能体">
+        <svg aria-hidden="true" width="20" height="30" viewBox="0 0 20 30" fill="none">
+          <rect x="1" y="1" width="18" height="28" rx="9" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M10 7v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </a>
+      <div class="scene-actions" hidden data-names={JSON.stringify(home.scenes)}>
+        <button hidden class="circle playback" type="button" aria-label="暂停视频">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path class="pause" d="M4 3h4v14H4zM12 3h4v14h-4z"/>
+            <path class="play" d="M5 2l13 8-13 8z"/>
+          </svg>
+        </button>
+        <button class="circle prev" type="button" aria-label="上一场景"><Arrow direction="prev" /></button>
+        <button class="circle next" type="button" aria-label="下一场景"><Arrow /></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const root = document.querySelector<HTMLElement>('.hero')!;
+  const scenes = root.querySelectorAll<HTMLElement>('.scene');
+  const actions = root.querySelector<HTMLElement>('.scene-actions')!;
+  const names: string[] = JSON.parse(actions.dataset.names!);
+  const video = root.querySelector('video')!;
+  const playback = root.querySelector<HTMLButtonElement>('.playback')!;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let active = 0;
+  let pausedByUser = false;
+  let offScreen = false;
+
+  function syncFilm() {
+    const selected = scenes[active].contains(video);
+    playback.hidden = !selected || reduce.matches || !!video.error;
+    if (playback.hidden || pausedByUser || offScreen || document.hidden) {
+      video.pause();
+      if (!selected || reduce.matches) video.classList.remove('loaded');
+      return;
+    }
+    if (!video.src) video.src = video.dataset.src!;
+    video.muted = true;
+    video.play().catch(() => {
+      if (video.error) playback.hidden = true;
+      syncIcon();
+    });
+  }
+
+  function syncIcon() {
+    playback.setAttribute('aria-label', video.paused ? '播放视频' : '暂停视频');
+    playback.classList.toggle('paused', video.paused);
+  }
+
+  function changeScene(step: number) {
+    scenes[active].classList.remove('current');
+    active = (active + step + scenes.length) % scenes.length;
+    scenes[active].classList.add('current');
+    root.querySelector('[data-index]')!.textContent = String(active + 1).padStart(2, '0');
+    root.querySelector('[data-announcement]')!.textContent = `第 ${active + 1} 幅，共 ${scenes.length} 幅，${names[active]}`;
+    root.style.setProperty('--progress', `${active * 100}%`);
+    pausedByUser = false;
+    syncFilm();
+  }
+
+  video.addEventListener('playing', () => video.classList.add('loaded'));
+  video.addEventListener('error', () => {
+    video.classList.remove('loaded');
+    playback.hidden = true;
+  });
+  video.addEventListener('play', syncIcon);
+  video.addEventListener('pause', syncIcon);
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      offScreen = !entry.isIntersecting;
+      syncFilm();
+    }).observe(root);
+  } else {
+    syncFilm();
+  }
+  reduce.addEventListener('change', syncFilm);
+  document.addEventListener('visibilitychange', syncFilm);
+  playback.addEventListener('click', () => {
+    pausedByUser = !video.paused;
+    syncFilm();
+  });
+  actions.querySelector('.prev')!.addEventListener('click', () => changeScene(-1));
+  actions.querySelector('.next')!.addEventListener('click', () => changeScene(1));
+  syncIcon();
+  root.querySelector<HTMLElement>('.pagination')!.hidden = actions.hidden = false;
+</script>
+
+<style>
+  .hero { position: relative; isolation: isolate; background: #020811; }
+  .scenes, .scene, .scenes::after, .film img, video {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  }
+  .scenes { z-index: -1; overflow: hidden; }
+  .scene { opacity: 0; transition: opacity .65s; object-position: 45% 65%; }
+  .current { opacity: 1; }
+  .midframe { filter: brightness(.78); object-position: 52% 50%; }
+  .film { filter: brightness(.85); }
+  .film::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #020810e6, #02081099 45%, transparent 83%); }
+  video { opacity: 0; transition: opacity .4s; }
+  video.loaded { opacity: 1; }
+  .scenes::after {
+    content: '';
+    background: linear-gradient(180deg, #01050bb3, transparent 22%, transparent 72%, #01050bc9),
+                linear-gradient(90deg, #01060b66, transparent 69%);
+  }
+  .hero-inner { min-height: max(660px, 100svh); display: flex; align-items: center; position: relative; padding-block: calc(var(--header) + 54px) 146px; }
+  .intro { animation: enter .75s ease-out both; }
+  .eyebrow { letter-spacing: .24em; text-transform: uppercase; font-size: clamp(.82rem, 1vw, 1.05rem); color: #e0e8ee; margin-bottom: clamp(22px, 2.1vw, 36px); }
+  .eyebrow::before { width: 44px; }
+  h1 { font-size: clamp(46px, 5.35vw, 94px); line-height: 1.23; letter-spacing: -.035em; }
+  h1 span { color: var(--brand); font-weight: 600; letter-spacing: -.055em; }
+  .lead { text-wrap: balance; font-size: clamp(1.03rem, 1.38vw, 1.5rem); letter-spacing: .02em; }
+  .lead span { display: inline-block; }
+  .controls { position: absolute; bottom: clamp(32px, 5.8svh, 76px); width: 100%; display: flex; justify-content: space-between; align-items: center; }
+  .scene-actions, .pagination { display: flex; align-items: center; gap: 14px; }
+  [hidden] { display: none; }
+  .pagination { font-size: 1rem; font-weight: 500; font-variant-numeric: tabular-nums; gap: 18px; letter-spacing: .04em; }
+  .track { display: block; height: 2px; width: clamp(90px, 8vw, 150px); background: #ffffff4a; }
+  .track span { display: block; height: 100%; width: calc(100% / 3); background: var(--brand); transform: translateX(var(--progress, 0)); transition: transform .45s ease; }
+  .total { color: #b0b8c2; font-size: .84rem; }
+  .scroll { display: grid; place-items: center; position: absolute; width: 46px; height: 46px; left: 50%; transform: translateX(-50%); color: #e1e5eb; }
+  .scroll:hover { color: var(--brand); }
+  .scroll path { animation: scroll 2.5s ease-in-out 2; }
+  @keyframes scroll { 50% { transform: translateY(6px); } }
+  .playback:not(.paused) .play, .paused .pause { display: none; }
+
+  @media (min-aspect-ratio: 2/1) {
+    .scene { object-position: center 80%; }
+  }
+  @media (max-aspect-ratio: 6/5) and (min-width: 761px) {
+    .scene { object-position: 61% 70%; }
+    .scenes::after { background: linear-gradient(90deg,#020811dc, transparent 85%), linear-gradient(#020811aa, transparent 35%, transparent 70%, #020811aa); }
+    .lead { max-width: 22em; }
+  }
+  @media (max-width: 760px) {
+    .hero-inner { align-items: flex-start; min-height: 100svh; padding-block: clamp(98px, 16svh, 170px) clamp(300px, 44svh, 405px); }
+    h1 { font-size: clamp(32px, 10.1vw, 58px); line-height: 1.24; }
+    .lead { max-width: 21em; font-size: clamp(.94rem, 3.8vw, 1.1rem); margin-top: 16px; line-height: 1.75; }
+    .eyebrow { font-size: .73rem; margin-bottom: 16px; }
+    .eyebrow::before { width: 30px; }
+    .scenes { top: auto; height: 61%; }
+    .scene { object-position: 79% center; }
+    .film img, video { object-position: 63% center; }
+    .film::after { background: none; }
+    .scenes::after { background: linear-gradient(#020811, #020811cc 12%, transparent 42%, transparent 71%, #01050bef); }
+    .controls { bottom: 24px; }
+    .scene-actions .circle { background: rgb(4 10 18 / .54); }
+    .scene-actions .circle:hover { background: white; }
+    .scroll { display: none; }
+    .scene-actions, .pagination { gap: 10px; }
+    .track { width: 64px; }
+    .pagination { font-size: .89rem; }
+  }
+  @media (max-width: 760px) and (max-height: 740px) {
+    .hero-inner { padding-block: 100px 284px; }
+    .scenes { height: 55%; }
+    .eyebrow { margin-bottom: 12px; }
+    .buttons { margin-top: 20px; }
+    .controls { bottom: 16px; }
+  }
+  @media (max-width: 365px) {
+    .buttons { gap: 8px; }
+    .buttons :global(.button) { padding-inline: 12px; gap: 6px; font-size: .8rem; }
+    .track { width: 46px; }
+    .hero-inner { padding-block: 92px 267px; }
+  }
+  @media (max-width: 420px) and (max-height: 640px) {
+    .hero-inner { padding-block: 90px 226px; }
+    .scenes { height: 50%; }
+    .controls { bottom: 12px; }
+  }
+</style>

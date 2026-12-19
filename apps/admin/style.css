@@ -1,0 +1,394 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font:
+    15px/1.6 'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+  color: #182e46;
+  background: #f4f6fa;
+  --ink: #112d49;
+  --blue: #145bbb;
+  --line: #d9e2ec;
+}
+body {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+header,
+.line,
+.brand,
+nav,
+.account,
+.filters,
+.confirm,
+aside button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header,
+.line {
+  justify-content: space-between;
+}
+header {
+  background: var(--ink);
+  color: white;
+  padding: 14px 5vw;
+}
+.brand {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+}
+.brand span {
+  font-size: 14px;
+  font-weight: 400;
+  opacity: 0.83;
+  border-left: 1px solid #829bb0;
+  padding-left: 12px;
+  letter-spacing: 1px;
+}
+.brand i {
+  display: block;
+  width: 19px;
+  aspect-ratio: 1;
+  background: #ffb950;
+  clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+}
+main {
+  width: min(90%, 1380px);
+  margin: 24px auto 64px;
+}
+h1 {
+  font-size: 28px;
+  line-height: 1.3;
+}
+h2 {
+  font-size: 19px;
+}
+h3 {
+  font-size: 15px;
+}
+.entry {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  margin: auto;
+}
+.card,
+dialog,
+.stats button {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 4px 14px #1a3b5410;
+}
+.login {
+  width: min(420px, 90vw);
+  padding: clamp(20px, 4vw, 38px);
+}
+.login h1 {
+  margin: 40px 0 20px;
+}
+.login button,
+dialog form button {
+  width: 100%;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  padding: 9px 13px;
+  background: white;
+  border: 1px solid #cbd6e1;
+  border-radius: 7px;
+}
+button {
+  cursor: pointer;
+  font-weight: 500;
+}
+button:hover:not(:disabled),
+button[aria-pressed='true'] {
+  color: var(--blue);
+  background: #eaf3ff;
+  border-color: var(--blue);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+header button {
+  background: transparent;
+  border: 1px solid transparent;
+}
+header button[aria-pressed='true'] {
+  background: #ffffff20;
+  color: white;
+  border-color: #ffffff25;
+}
+.primary {
+  color: white;
+  background: var(--blue);
+  border-color: var(--blue);
+}
+:focus-visible {
+  outline: 3px solid #dc8b23;
+  outline-offset: 2px;
+}
+label {
+  display: grid;
+  gap: 6px;
+  margin: 15px 0;
+  font-size: 14px;
+  font-weight: 500;
+  min-width: 0;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  font-weight: 400;
+}
+textarea {
+  resize: vertical;
+}
+.stats,
+.row,
+.media,
+.compare,
+.picker {
+  display: grid;
+  gap: 16px;
+}
+.stats {
+  grid-template-columns: repeat(4, 1fr);
+}
+.stats button {
+  padding: 18px 24px;
+  text-align: left;
+}
+.stats b {
+  display: block;
+  font-size: 32px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.filters {
+  margin: 22px 0;
+  flex-wrap: wrap;
+}
+.filters input,
+.filters label {
+  flex: 2 1 180px;
+  margin: 0;
+}
+.filters select {
+  flex: 1 1 120px;
+}
+.table {
+  overflow: hidden;
+}
+.row {
+  width: 100%;
+  grid-template-columns: 1.5fr 1.2fr 0.8fr 0.8fr 1.2fr 1.3fr;
+  padding: 18px 22px;
+  text-align: left;
+  align-items: center;
+  border: 0;
+  border-bottom: 1px solid #e3eaf1;
+  border-radius: 0;
+  font-size: 14px;
+}
+.labels,
+.pager,
+small {
+  color: #586f86;
+  font-size: 13px;
+}
+.labels {
+  background: #f9fbfd;
+}
+.pager {
+  padding: 14px 22px;
+}
+small {
+  display: block;
+}
+mark {
+  color: #115d58;
+  background: #ddf6ef;
+  border-radius: 5px;
+  padding: 4px 8px;
+}
+[role='alert'],
+.warning {
+  color: #b0291e;
+}
+p:empty {
+  display: none;
+}
+.empty {
+  padding: 40px;
+  text-align: center;
+}
+dialog {
+  position: fixed;
+  margin: 0 0 0 auto;
+  padding: 16px 28px 40px;
+  width: min(100%, 580px);
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  border-radius: 0;
+  color: inherit;
+}
+dialog::backdrop {
+  background: #0b223d66;
+}
+.message,
+article p {
+  white-space: pre-wrap;
+}
+.message,
+.picker {
+  padding: 16px;
+  background: #f3f7fb;
+  border-radius: 9px;
+}
+article {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+article p {
+  margin: 6px 0;
+}
+.media {
+  grid-template-columns: 230px minmax(0, 1fr);
+  align-items: start;
+}
+aside {
+  padding: 8px;
+}
+aside button {
+  width: 100%;
+  padding: 10px;
+  border-color: transparent;
+  text-align: left;
+}
+aside img {
+  width: 64px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.workspace {
+  padding: 12px 26px;
+}
+fieldset {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.picker,
+.compare {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.picker {
+  margin-bottom: 8px;
+  gap: 8px;
+}
+.picker small {
+  grid-column: 1/-1;
+}
+.picker label {
+  margin: 0;
+}
+.frame {
+  background: var(--ink);
+  overflow: hidden;
+  border-radius: 8px;
+}
+.frame :is(video, img) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.frame[data-slot^='team/'] img {
+  object-position: top;
+}
+.frame[data-slot$='chen-run.jpg'] img {
+  object-position: center 63%;
+}
+.frame[data-slot$='liu-mengyu.jpg'] img {
+  transform: translateY(5%) scale(1.04);
+}
+.frame[data-slot$='xie-haijun.jpg'] img {
+  transform: translateY(9%) scale(1.07);
+}
+.confirm input {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 850px) {
+  header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .stats button {
+    padding: 10px 16px;
+  }
+  .labels {
+    display: none;
+  }
+  .row {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 16px;
+  }
+  .media {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  aside {
+    display: flex;
+    overflow: auto;
+  }
+  aside button {
+    min-width: 182px;
+  }
+  .workspace,
+  dialog,
+  .pager {
+    padding: 14px;
+  }
+  .compare,
+  .picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .brand {
+    font-size: 18px;
+    gap: 8px;
+  }
+  .account {
+    margin-left: auto;
+  }
+  header button {
+    padding: 5px 10px;
+  }
+  .pager button {
+    padding: 6px;
+  }
+}

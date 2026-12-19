@@ -1,0 +1,115 @@
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { mkdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { createHash, randomBytes } from 'node:crypto'
+
+export class Fault extends Error {
+  status: number
+  constructor(status: number, code: string) {
+    super(code)
+    this.status = status
+  }
+}
+export function requireThat(ok: unknown, code = 'invalid', status = 400): asserts ok {
+  if (!ok) throw new Fault(status, code)
+}
+export function str(v: unknown, max: number, optional = false) {
+  if (optional && v == null) return ''
+  requireThat(typeof v === 'string' && v.length <= max && !v.includes('\0') && (optional || v.trim()))
+  return v.trim()
+}
+export function payload(v: unknown): Record<string, any> {
+  requireThat(v && typeof v === 'object' && !Array.isArray(v))
+  return v as Record<string, any>
+}
+export const token = () => randomBytes(32).toString('hex')
+export const hash = (s: string | Buffer) => createHash('sha256').update(s).digest('hex')
+export const day = 86400000
+export type Row = Record<string, any>
+const migrations = [
+  `CREATE TABLE users(name TEXT PRIMARY KEY,role TEXT NOT NULL CHECK(role IN ('admin','staff')),password TEXT NOT NULL, secret TEXT NOT NULL,enabled INTEGER DEFAULT 1, counter INTEGER DEFAULT -1);
+CREATE TABLE sessions(id TEXT PRIMARY KEY,user TEXT REFERENCES users(name),csrf TEXT,expires INTEGER);
+CREATE TABLE audit(at INTEGER NOT NULL,actor TEXT,action TEXT,subject TEXT,result TEXT);
+CREATE TABLE inquiries(
+ ref TEXT PRIMARY KEY, request TEXT UNIQUE, fingerprint TEXT,created INTEGER NOT NULL, source TEXT, name TEXT,company TEXT,contact TEXT,industry TEXT,topic TEXT,message TEXT,
+ consent INTEGER,notice TEXT,owner TEXT REFERENCES users(name),status TEXT DEFAULT '待处理',due INTEGER,version INTEGER DEFAULT 1);
+CREATE TABLE events(ref TEXT REFERENCES inquiries ON DELETE CASCADE, actor TEXT,at INTEGER,note TEXT,status TEXT,owner TEXT,due INTEGER);
+CREATE TABLE delivery(ref TEXT PRIMARY KEY REFERENCES inquiries ON DELETE CASCADE, state TEXT DEFAULT 'pending',attempt INTEGER DEFAULT 0,next INTEGER DEFAULT 0,lease TEXT);
+CREATE TABLE imports(origin TEXT PRIMARY KEY,ref TEXT UNIQUE REFERENCES inquiries ON DELETE CASCADE,batch TEXT);
+CREATE TABLE erased(ref TEXT PRIMARY KEY,origin TEXT,at INTEGER);
+CREATE INDEX inquiry_time ON inquiries(created DESC);
+CREATE INDEX event_ref ON events(ref);`,
+  `CREATE TABLE assets(id TEXT PRIMARY KEY,slot TEXT,digest TEXT,size INTEGER,width INTEGER,height INTEGER,duration REAL,actor TEXT,created INTEGER);
+CREATE TABLE editions(id INTEGER PRIMARY KEY,parent INTEGER,manifest TEXT,actor TEXT,rights TEXT,created INTEGER,active INTEGER DEFAULT 0);
+CREATE UNIQUE INDEX active_edition ON editions(active) WHERE active=1;`,
+  `ALTER TABLE imports ADD COLUMN original_source TEXT;
+CREATE INDEX erased_origin ON erased(origin);
+CREATE INDEX delivery_due ON delivery(state,next);`,
+]
+export class Store {
+  db: DatabaseSync
+  root: string
+  constructor(root: string, readOnly = false) {
+    this.root = resolve(root)
+    if (readOnly) {
+      this.db = new DatabaseSync(join(this.root, 'site.sqlite'), { readOnly: true })
+      this.db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=5000')
+      return
+    }
+    mkdirSync(this.root, { recursive: true, mode: 0o700 })
+    this.db = new DatabaseSync(join(this.root, 'site.sqlite'))
+    this.db.exec(
+      'PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL',
+    )
+    this.tx(() => {
+      const version = this.one('PRAGMA user_version')!.user_version
+      requireThat(version <= migrations.length, 'newer_schema')
+      for (let i = version; i < migrations.length; i++)
+        this.db.exec(migrations[i] + 'PRAGMA user_version=' + (i + 1))
+    })
+  }
+  one(sql: string, ...args: SQLInputValue[]): Row | undefined {
+    return this.db.prepare(sql).get(...args)
+  }
+  all(sql: string, ...args: SQLInputValue[]): Row[] {
+    return this.db.prepare(sql).all(...args)
+  }
+  run(sql: string, ...args: SQLInputValue[]) {
+    return this.db.prepare(sql).run(...args)
+  }
+  tx<T>(fn: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const value = fn()
+      this.db.exec('COMMIT')
+      return value
+    } catch (e) {
+      if (this.db.isTransaction) this.db.exec('ROLLBACK')
+      throw e
+    }
+  }
+  audit(actor: string, action: string, subject = '', result = 'ok') {
+    this.run('INSERT INTO audit VALUES(?,?,?,?,?)', Date.now(), actor, action, subject, result)
+  }
+  ready() {
+    this.tx(() => {
+      requireThat(this.one('PRAGMA user_version')?.user_version === migrations.length, 'schema', 503)
+      this.run('DELETE FROM sessions WHERE expires<=?', Date.now())
+    })
+  }
+  close() {
+    this.db.close()
+  }
+}
+export type Options = {
+  origin: string
+  notice: string
+  days: number
+  hook?: string
+  deliveryKey?: string
+  ffmpeg?: string
+  ffprobe?: string
+  quota?: number
+  reserve?: number
+  paused?: boolean
+}

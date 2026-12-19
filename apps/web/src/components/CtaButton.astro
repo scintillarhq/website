@@ -1,0 +1,23 @@
+---
+import { company, home } from '../content/zh';
+import Arrow from './Arrow.astro';
+
+import { onsite } from '../site';
+interface Props {
+  source?: string;
+  label?: string;
+  variant?: 'brand' | 'outline';
+}
+const { label = home.ctaLabel, variant = 'brand' } = Astro.props;
+const path = Astro.url.pathname.split('/')[1] || 'index'
+const source = Astro.props.source ?? 'header-' + path
+const formUrl = onsite ? '' : import.meta.env.PUBLIC_FEISHU_CONTACT_FORM_URL?.trim()
+const href = onsite ? '/inquiry/?from=' + encodeURIComponent(source) : formUrl || 'mailto:' + company.email
+---
+<a
+  href={href}
+  data-inquiry={source}
+  class={`button button-${variant}`}
+  target={formUrl ? '_blank' : undefined}
+  rel={formUrl ? 'noopener noreferrer' : undefined}
+>{label}<Arrow direction="out" /></a>

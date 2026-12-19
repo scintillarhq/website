@@ -1,0 +1,53 @@
+---
+import { media } from '../site';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import HeroVideo from '../components/HeroVideo.astro';
+import PlatformVisual from '../components/PlatformVisual.astro';
+import Reveal from '../components/Reveal.astro';
+import Arrow from '../components/Arrow.astro';
+import { company, home, products } from '../content/zh';
+---
+
+<BaseLayout title={`${company.brandZh} · Scintillar`} description={company.positioning}>
+  <HeroVideo />
+  <section id="workflow" class="section wrap">
+    <Reveal>
+      <div class="overview">
+        <div>
+          <p class="eyebrow">产品与技术</p>
+          <h2>{products.platformName}</h2>
+        </div>
+        <a class="text-link" href="/products">{home.systemCta}<Arrow /></a>
+      </div>
+      <PlatformVisual />
+    </Reveal>
+  </section>
+  <section class="dark capability">
+    <img loading="lazy" width="1672" height="941" src={media('/images/assembly.webp')} alt="" />
+    <div class="wrap section">
+      <Reveal>
+        <p class="eyebrow">{home.capabilityTitle}</p>
+        <h2>{home.capabilityHeadline}</h2>
+        <p class="lead">{home.capabilityLead}</p>
+        <div class="buttons">
+          <a href="/tech" class="button button-outline">关于我们<Arrow /></a>
+        </div>
+      </Reveal>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .overview { display: flex; justify-content: space-between; align-items: end; gap: 18px; flex-wrap: wrap; }
+  .capability { position: relative; isolation: isolate; display: grid; align-items: center; min-height: clamp(480px, 42vw, 760px); }
+  .capability img, .capability::before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+  .capability::before { content: ''; z-index: -1; background: linear-gradient(90deg, #030a11f0, #030a11ad 43%, transparent 80%); }
+  .lead { max-width: 24em; }
+  @media (max-width: 760px) {
+    .text-link { font-size: .83rem; gap: 6px; padding-block: 5px; }
+    .capability { align-items: start; min-height: 590px; }
+    .capability img { object-position: 75%; height: 70%; top: auto; }
+    .capability::before { background: linear-gradient(#0a0e13 30%, #0a0e13d1 45%, transparent 82%); }
+    .lead { max-width: 22em; }
+  }
+</style>

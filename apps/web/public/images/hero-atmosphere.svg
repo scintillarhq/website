@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" fill="none" role="img" aria-label="工业质检氛围示意">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0A0E13"/>
+      <stop offset="55%" stop-color="#121820"/>
+      <stop offset="100%" stop-color="#0F1722"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="70%" cy="40%" r="45%">
+      <stop offset="0%" stop-color="#F0A500" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#F0A500" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#243041" stop-opacity="0"/>
+      <stop offset="40%" stop-color="#8B97A8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#243041" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <rect width="1600" height="900" fill="url(#glow)"/>
+  <g opacity="0.35" stroke="#3A4658" stroke-width="1">
+    <path d="M0 180H1600M0 360H1600M0 540H1600M0 720H1600"/>
+    <path d="M200 0V900M400 0V900M600 0V900M800 0V900M1000 0V900M1200 0V900M1400 0V900"/>
+  </g>
+  <g transform="translate(820 250)">
+    <rect x="0" y="80" width="520" height="280" rx="8" fill="#121820" stroke="#243041"/>
+    <rect x="40" y="120" width="280" height="160" rx="4" fill="#0A0E13" stroke="#3A4658"/>
+    <circle cx="180" cy="200" r="46" stroke="#F0A500" stroke-width="2" fill="none" opacity="0.9"/>
+    <circle cx="198" cy="178" r="5" fill="#F0A500"/>
+    <path d="M202 174L230 146" stroke="#F0A500" stroke-width="2" stroke-linecap="round"/>
+    <rect x="360" y="130" width="120" height="14" rx="2" fill="#243041"/>
+    <rect x="360" y="160" width="90" height="10" rx="2" fill="#3A4658"/>
+    <rect x="360" y="186" width="110" height="10" rx="2" fill="#3A4658"/>
+    <rect x="360" y="220" width="70" height="28" rx="3" fill="#F0A500" opacity="0.85"/>
+  </g>
+  <rect x="120" y="620" width="1360" height="4" fill="url(#rail)"/>
+  <g fill="#8B97A8" opacity="0.55">
+    <rect x="260" y="600" width="90" height="44" rx="4"/>
+    <rect x="390" y="600" width="90" height="44" rx="4"/>
+    <rect x="520" y="600" width="90" height="44" rx="4"/>
+  </g>
+</svg>

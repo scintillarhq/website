@@ -1,0 +1,166 @@
+## Purpose
+
+Defines the Scintillar multi-page Chinese marketing website: navigation, page purposes, content boundaries, product and team claims, and Feishu inquiry form primary conversion with email as secondary contact.
+
+## Requirements
+
+### Requirement: Multi-page Chinese site structure
+The system SHALL provide a Chinese marketing site with four primary pages reachable from a persistent top navigation: 首页, 智能体, 关于我们, and 联系我们. Navigation labels MUST use those Chinese names; route paths MAY remain `/`, `/products`, `/tech`, and `/about`. The system MUST NOT include 解决方案 or 加入我们 navigation items in this change.
+
+#### Scenario: Visitor uses primary navigation
+- **WHEN** a visitor views any primary page
+- **THEN** the top navigation lists exactly 首页, 智能体, 关于我们, and 联系我们 as primary destinations
+- **AND** activating each item navigates to the corresponding page
+
+#### Scenario: Excluded sections are absent
+- **WHEN** a visitor inspects primary navigation and footer primary links
+- **THEN** no 解决方案 or 加入我们 primary destination is offered
+
+### Requirement: Homepage brand attraction without project specifics
+The homepage SHALL establish brand identity for a **globally leading industrial AI agent company** using a **full-bleed cinematic hero** (video preferred with poster), the brand name as a hero-level signal, the locked positioning line「全球领先的工业 AI 智能体公司」, a short **capability** supporting sentence about industrial-agent perception / judgment / line collaboration (感知、判断、产线协同) that delivers **工业智能体**, a primary inquiry CTA labeled **给我们留言** that opens the configured Feishu Base form share URL when configured (otherwise MAY fall back to mailto sales@scintillar.cn), and a secondary CTA that links to 智能体 using the label pattern「了解工业智能体」(MUST NOT use 工业质检智能体 in hero support or that secondary CTA). Below the hero, the homepage SHALL include **at least two additional full-width showcase stages** that present the industrial agent product nest (named **工业智能体**) and capability/atmosphere framing with large media comparable in density to industrial AI reference sites. The homepage MUST NOT use the retired line「让工业质检定制，不再高成本、高门槛。」, MUST NOT name specific products-as-projects such as 手机中框外观缺陷检测 in the hero, MUST NOT display performance metrics, MUST NOT dump team credentials in the hero, and MUST NOT show chat popups, trial sidebars, hotlines, or WeCom QR codes. Marketing copy on the homepage MUST NOT present **工业质检智能体** as the product name.
+
+#### Scenario: Homepage communicates identity in one viewport
+- **WHEN** a visitor lands on the homepage
+- **THEN** the first viewport presents brand (星提莱尔 / Scintillar), the positioning line「全球领先的工业 AI 智能体公司」, a short capability supporting line that uses 工业智能体 (not 工业质检智能体), cinematic hero media, a primary CTA「给我们留言」, and a secondary CTA「了解工业智能体」
+- **AND** the first viewport does not list specific project names, numeric QC metrics, or team biography blocks
+- **AND** the retired QC-cost positioning line does not appear
+
+#### Scenario: Homepage primary CTA opens inquiry form when configured
+- **WHEN** a visitor activates the homepage primary CTA and the Feishu form URL is configured
+- **THEN** the browser opens that Feishu Base form share URL (new browsing context allowed)
+- **AND** the CTA label is 给我们留言
+
+#### Scenario: Homepage excludes heavy conversion chrome
+- **WHEN** a visitor views the homepage
+- **THEN** no online-chat popup, floating trial panel, phone hotline widget, or WeCom QR is shown
+
+#### Scenario: Homepage has multi-stage visual density
+- **WHEN** a visitor scrolls the homepage beyond the first viewport
+- **THEN** at least two additional full-width showcase stages appear with large media treatments
+- **AND** those stages frame industrial QC as nested under industrial AI agents named 工业智能体
+- **AND** those stages do not introduce SmartMore product SKUs or fabricated customer proof
+- **AND** 工业质检智能体 is not used as the product title in those stages
+
+### Requirement: Product service page for appearance defect platform
+The 智能体 page (route MAY remain `/products`) SHALL present the product named **工业智能体** with a product overview and 手机中框外观缺陷检测 as the first scene, using a **large visual layout** (media + copy) rather than a sparse text column. Copy MUST describe industrial QC as an upgraded industrial AI agent product, not as a standalone “外观缺陷 AI 检测平台” brand. Scene copy MAY state qualitative advantages (多种类中框、无需二次训练、抗强反光干扰). The page MUST NOT publish quantitative metrics such as recall, precision, or latency figures reserved for sales materials. The page MUST NOT fabricate customers, certifications, or completed case results. The page MUST NOT present **工业质检智能体** as the primary product title.
+
+#### Scenario: Platform and first scene are visible
+- **WHEN** a visitor opens 智能体
+- **THEN** the page titles or clearly names 工业智能体
+- **AND** includes 手机中框外观缺陷检测 as a scene under that product
+- **AND** qualitative advantages may appear without numeric performance claims
+- **AND** the product section uses a large media-and-copy composition
+- **AND** the retired product name 外观缺陷 AI 检测平台 is not presented as the primary product title
+- **AND** 工业质检智能体 is not presented as the primary product title
+
+#### Scenario: Sales-only metrics stay off the site
+- **WHEN** a visitor reads the 手机中框 scene content
+- **THEN** the page does not show recall 95%, accuracy 90%, ~300ms latency, or “≥3× speedup” style figures
+### Requirement: Core technology page with team credibility
+The 关于我们 page (route MAY remain `/tech`) SHALL explain capability points that support industrial AI agents for industrial QC (感知、判断、产线协同 / engineering deliverability) and SHALL present the four founders with locked roles: 谢思阳 = 创始人; 刘梦宇 = 联合创始人 · 首席科学家; 陈润 = 联合创始人; 谢海军 = 联合创始人 · 首席架构师. The 核心团队 section MUST use the supplied portraits in their original colors and give every member one short biography paragraph. The page title / nav label MUST be **关于我们** (not 核心能力). Presentation SHALL use a polished equal-weight visual grid with entrance motion consistent with site cinematics. Team copy MUST NOT use the word 股东. For Liu Mengyu / 刘梦宇, public YOLO wording SHALL use **YOLO26 论文共同作者** and MUST NOT claim YOLO27. Huawei landing claims MAY include user-confirmed wafer/Ascend, campus face recognition at million-user scale, and CBG cracked-screen detection at million-device after-sales automation, with algorithm emphasis on 刘梦宇 and architecture/HA/concurrency emphasis on 谢思阳 and 陈润. Capability copy MUST NOT center the retired QC-cost value line as the page thesis.
+
+#### Scenario: Team roles render correctly
+- **WHEN** a visitor views the team block on 关于我们
+- **THEN** all four people appear with the locked role labels
+- **AND** the word 股东 does not appear
+- **AND** layout treats all four people with comparable prominence
+
+#### Scenario: YOLO26 co-authorship is stated without YOLO27
+- **WHEN** a visitor reads the updated 刘梦宇 credentials on 关于我们 in place of the former original-author claim
+- **THEN** YOLO26 is described as 论文共同作者
+- **AND** YOLO27 is not mentioned
+
+#### Scenario: Capabilities support agent framing
+- **WHEN** a visitor reads the capability points on 关于我们
+- **THEN** the points describe industrial AI agent / QC-agent delivery capabilities
+- **AND** the page thesis is not the retired line「让工业质检定制，不再高成本、高门槛。」
+- **AND** the page is titled or headed 关于我们
+
+#### Scenario: Chief architect profile and color portraits
+- **WHEN** a visitor views 核心团队 on a phone, tablet or desktop
+- **THEN** all four color portraits appear alongside the correct names and roles without horizontal scrolling
+- **AND** 谢海军 appears as 联合创始人 · 首席架构师 with one unnumbered paragraph summarizing his algorithm scientist roles at IBM, 华为 and 诺基亚, technical focus, 20 余年 of experience, 10 余项专利 and enterprise AI product delivery
+- **AND** the other three founder profiles retain their biographies and roles
+
+### Requirement: About page company identity and contact
+The 联系我们 page (route MAY remain `/about`) SHALL present company full name 深圳星提莱尔科技有限公司, English name Scintillar, office address 深圳市南山区粤海街道登良路恒大天璟 A 座 1807, and contact email sales@scintillar.cn. The page title / nav label MUST be **联系我们** (not 关于我们). The about lead MUST identify the company as an industrial AI agent company consistent with「全球领先的工业 AI 智能体公司」(exact lead wording MAY vary; meaning MUST match). Primary conversion MUST be an inquiry CTA that opens the configured Feishu Base form share URL when configured (label MAY be 给我们留言 or 联系销售), with email retained as a clearly actionable secondary contact. The page MUST NOT include a WeCom QR image in this change.
+
+#### Scenario: Contact details are complete
+- **WHEN** a visitor opens 联系我们
+- **THEN** company Chinese name, English name, address, and sales@scintillar.cn are visible
+- **AND** a primary inquiry CTA is present
+- **AND** the email remains actionable as secondary contact
+- **AND** no WeCom QR image is shown
+- **AND** the page is titled or headed 联系我们
+
+#### Scenario: About lead matches agent identity
+- **WHEN** a visitor reads the about lead
+- **THEN** the company is described as an industrial AI agent company
+- **AND** the lead does not describe the company as only a machine-vision industrial QC vendor without the agent identity
+
+### Requirement: Feishu inquiry form as primary conversion
+When a Feishu Base form share URL is configured for the site, primary brand CTAs on 首页, 智能体, and 联系我们 SHALL open that URL rather than mailto. The site MUST remain static (no self-hosted inquiry database). Footer email mailto MAY remain. If the form URL is not configured, CTAs MAY fall back to mailto sales@scintillar.cn so development builds remain usable.
+
+#### Scenario: Configured form URL drives CTAs
+- **WHEN** the Feishu form share URL is configured and a visitor activates a primary brand CTA on 首页, 智能体, or 联系我们
+- **THEN** navigation targets that Feishu form URL
+- **AND** the site does not require a self-hosted inquiry API or database for this conversion path
+
+#### Scenario: Missing form URL falls back safely
+- **WHEN** the Feishu form share URL is not configured
+- **THEN** primary CTAs MAY use mailto sales@scintillar.cn
+- **AND** the site still builds and serves without runtime errors
+
+### Requirement: Chinese-only content with i18n hooks
+Visible marketing copy SHALL be Chinese for this change. The implementation MUST reserve structural hooks for future localization (for example locale-aware routing or message catalogs) but MUST NOT ship English marketing pages in this change.
+
+#### Scenario: Chinese-only marketing surfaces
+- **WHEN** a visitor browses primary pages
+- **THEN** marketing copy is presented in Chinese
+- **AND** no English marketing locale is offered as a completed experience
+
+### Requirement: No fabricated social proof
+Across all pages the system MUST NOT invent customers, logo walls of unverified clients, ROI figures, certifications, awards, rankings, or job titles not locked in project context. The assertive positioning claim「全球领先的工业 AI 智能体公司」MAY appear as company identity copy when locked in project context, but MUST NOT be presented as a third-party ranking, market-share figure, or certification badge.
+
+#### Scenario: Absence of fabricated proof
+- **WHEN** a visitor scans homepage, agent product, capability, and about pages
+- **THEN** no fabricated customer names, fake metrics dashboards, or unverified certification badges appear
+
+#### Scenario: Global-leading claim is identity not ranking chrome
+- **WHEN** a visitor encounters「全球领先」on the site
+- **THEN** it appears as company positioning / identity copy
+- **AND** it is not accompanied by invented ranking tables, award badges, or third-party certification marks used to prove the claim
+
+### Requirement: Industrial agent pipeline system visual
+Where the homepage system showcase or 智能体 overview presents the 感知 / 判断 / 产线协同 narrative as a companion visual, that visual MUST read as a **production-quality industrial AI agent pipeline surface** (product-console style: perception viewport, judgment surface, and line-collaboration handoff connected as one composition). The visual MUST label or clearly imply the three layers 感知、判断、产线协同. The visual MUST NOT appear as a low-fidelity wireframe of empty cards with placeholder bars. The visual MUST NOT invent quantitative QC metrics, customers, certifications, or case results. Chat, hotline, and WeCom conversion chrome MUST NOT be introduced via the visual.
+
+#### Scenario: Homepage system stage uses pipeline surface
+- **WHEN** a visitor views the homepage system showcase stage that pairs copy about 工业智能体 with its companion visual
+- **THEN** the companion visual presents a finished product-console / agent-pipeline composition covering 感知、判断、产线协同
+- **AND** the composition does not read as a sparse three-card wireframe placeholder
+- **AND** no fabricated numeric QC metrics or customer proof appear inside the visual
+
+#### Scenario: 智能体 overview uses the same pipeline surface
+- **WHEN** a visitor opens 智能体 and views the product overview media panel
+- **THEN** the media panel uses the same production-quality pipeline visual language as the homepage system stage
+- **AND** the three-layer narrative remains visible without inventing performance numbers
+
+### Requirement: No homepage trailing CTA band
+The homepage MUST NOT include a trailing full-width CTA band (headline + lead + email button strip) below the below-fold showcase stages. Email conversion MUST remain available via the hero CTA group and/or footer contact email. Chat, hotline, and WeCom conversion chrome MUST NOT be introduced as a replacement.
+
+#### Scenario: Homepage ends without CTA band
+- **WHEN** a visitor scrolls to the end of the homepage main content (before the footer)
+- **THEN** no trailing section titled or equivalent to「一起把工业智能体落到产线」with a paired email CTA strip is shown
+- **AND** an email contact path remains available from the hero and/or footer
+
+### Requirement: Explore the inspection workflow
+Visitors on 首页 and 智能体 SHALL be able to select 感知, 判断 and 产线协同 to explore the same illustrative workflow using touch or keyboard. Each selection MUST present its own explanation and corresponding industrial visual. The basic explanation and links MUST remain accessible with scripting disabled.
+
+#### Scenario: An inspection phase is selected
+- **WHEN** a visitor selects a phase of the inspection workflow
+- **THEN** the selected phase, visual and explanation correspond
+- **AND** the illustration does not claim a measured result or customer installation
+
+#### Scenario: Compact screen
+- **WHEN** a visitor browses the four pages at phone width
+- **THEN** navigation, scene controls, workflow labels and contact information fit without horizontal scrolling

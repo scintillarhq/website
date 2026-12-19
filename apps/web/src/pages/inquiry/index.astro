@@ -1,0 +1,106 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro'
+import {company} from '../../content/zh'
+import {notice,onsite} from '../../site'
+---
+<BaseLayout title="业务咨询">
+  <div class="dark strip"></div>
+  <div class="wrap contact">
+    <div class="intro">
+      <p class="eyebrow">业务咨询</p>
+      <h1>聊聊您的<br/>检测需求<span>。</span></h1>
+      <p class="lead">从检测对象到产线现场，我们希望了解您要解决的具体问题。</p>
+      <a class="text-link" href={'mailto:'+company.email}>{company.email} ↗</a>
+    </div>
+    {onsite && <section>
+      <form data-version={notice} method="post" action="/api/inquiries">
+        <label>姓名<input name="name" maxlength="60" autocomplete="name" placeholder="怎么称呼您" required/></label>
+        <label>公司名称<input name="company" maxlength="120" autocomplete="organization" placeholder="您所在的公司" required/></label>
+        <label class="wide">联系方式<input name="contact" maxlength="160" autocomplete="on" placeholder="手机号码或工作邮箱，填写一项即可" required/></label>
+        <label>所属行业 <small>选填</small><input name="industry" maxlength="60" placeholder="如消费电子"/></label>
+        <label>咨询方向 <small>选填</small><select name="topic"><option value="">请选择</option><option>工业智能体</option><option>手机中框外观缺陷检测</option><option>商务合作</option><option>其他</option></select></label>
+        <label class="wide">需求描述 <small>选填</small><textarea name="message" rows="4" maxlength="2000" placeholder="请简述产品、缺陷类型或使用场景，避免填写机密信息。"></textarea></label>
+        <div class="wide">
+          <label class="consent"><input type="checkbox" name="consent" required/>我已阅读并同意<a href="/privacy/" target="_blank" rel="noopener">《隐私政策》</a></label>
+          <p role="alert"></p>
+          <button class="button button-brand" type="submit" disabled>提交咨询 ↗</button>
+          <noscript>当前浏览器无法提交表单，请发送邮件联系我们。</noscript>
+        </div>
+      </form>
+      <div hidden tabindex="-1" role="status"><p class="eyebrow">已收到您的咨询</p><h2>感谢留言</h2><p class="lead">请保存咨询编号 <strong></strong></p><a class="text-link" href="/">返回首页 →</a></div>
+    </section>}
+  </div>
+</BaseLayout>
+<script>
+const form=document.querySelector('form')
+if(form){
+ const source = new URLSearchParams(location.search).get('from') || ''
+ const from=/^(home|overview|scene|contact|header-(index|about|products|tech|privacy|inquiry))$/.test(source)?source:'direct'
+ if(from==='scene'||from==='overview')form.querySelector('select')!.selectedIndex=from==='scene'?2:1
+ const button=form.querySelector('button')!
+ const error=form.querySelector('[role=alert]')!
+ const consent=form.querySelector<HTMLInputElement>('[name=consent]')!
+ const contact=form.querySelector<HTMLInputElement>('[name=contact]')!
+ const done=document.querySelector<HTMLElement>('section [role=status]')!
+ const version=form.dataset.version!
+ let last='',id=''
+ button.disabled=false
+ contact.oninput=()=>contact.setCustomValidity('')
+ form.onsubmit=async event=>{
+  event.preventDefault()
+  if(button.disabled)return
+  const value=contact.value.trim()
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)&&!/^\+?\d{7,15}$/.test(value.replace(/[ -]/g,''))){
+    contact.setCustomValidity('请填写有效的手机号码或邮箱')
+    contact.reportValidity()
+    return
+  }
+  const data={...Object.fromEntries(new FormData(form)),consent:consent.checked,version,source:from}
+  const snapshot=JSON.stringify(data)
+  if(snapshot!==last){ id=crypto.randomUUID();last=snapshot }
+  error.textContent=''
+  button.disabled=true
+  button.textContent='正在提交…'
+  const fields=form.querySelectorAll('input,select,textarea')
+  fields.forEach(el=>el.setAttribute('disabled',''))
+  try{
+    const res=await fetch('/api/inquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,id}),signal:AbortSignal.timeout(12000)})
+    const result=await res.json()
+    if(!res.ok||!result.reference){
+      if(result.error==='notice'){ consent.checked=false;error.textContent='隐私政策已更新。请先复制保留输入内容，刷新页面并重新阅读确认。' }
+      else error.textContent=res.status===429?'提交过于频繁，请稍后重试。':res.status===400?'请检查姓名、公司和联系方式。':'未能确认提交，请重试或发送邮件。'
+      return
+    }
+    form.reset()
+    last=id=''
+    form.hidden=true
+    done.querySelector('strong')!.textContent=result.reference
+    done.hidden=false
+    done.focus()
+  }catch{error.textContent='暂时无法确认收件，请保留原内容重试，或发送邮件。'}
+  finally{fields.forEach(el=>el.removeAttribute('disabled'));button.disabled=false;button.textContent='提交咨询 ↗'}
+ }
+}
+</script>
+<style>
+.strip{height:var(--header)}
+.contact{display:grid;grid-template-columns:4fr 6fr;gap:8%;padding-block:clamp(48px,6vw,100px)}
+h1{font-size:clamp(42px,4.6vw,78px);line-height:1.2}
+h1 span{color:var(--brand)}
+.intro a{margin-top:25px}
+form:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.wide{grid-column:1/-1}
+label{font-weight:550;font-size:15px}
+small{color:var(--muted);font-weight:400}
+input:not([type=checkbox]),select,textarea{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-top:9px;padding:14px;font-weight:400;font-size:16px}
+textarea{resize:vertical}
+.consent{display:flex;align-items:center;flex-wrap:wrap;font-size:14px}
+.consent input{width:17px;height:17px;accent-color:var(--brand);margin-right:8px}
+.consent a{text-decoration:underline}
+[role=alert]{color:#a6280c;margin:12px 0}
+button{margin-top:10px;min-width:175px}
+button:disabled{opacity:.65}
+section{min-width:0;overflow-wrap:anywhere}
+@media(max-width:850px){.contact{grid-template-columns:1fr;gap:40px}.intro br{display:none}}
+@media(max-width:600px){form:not([hidden]){grid-template-columns:1fr;gap:16px}h1{font-size:34px}button{width:100%}}
+</style>

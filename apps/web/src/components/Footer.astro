@@ -1,0 +1,39 @@
+---
+import { icp, police, onsite } from '../site';
+import Logo from './Logo.astro';
+import Arrow from './Arrow.astro';
+import { nav, company } from '../content/zh';
+---
+<footer>
+  <div class="wrap">
+    <div class="footer-links">
+      <Logo />
+      <nav aria-label="页脚导航">
+        {nav.map(({ href, label }) => <a href={href}>{label}</a>)}
+      </nav>
+      <a class="circle" href="#top" aria-label="回到顶部"><Arrow direction="up" /></a>
+    </div>
+    <div class="legal">
+      <p>© {new Date().getFullYear()} {company.nameZh}</p>
+      {onsite && <a href="/privacy/">隐私政策</a>}
+      {icp && <a href="https://beian.miit.gov.cn/" rel="noopener noreferrer" target="_blank">{icp}</a>}
+      {police && <a href={'https://beian.mps.gov.cn/#/query/webSearch?code='+police} target="_blank" rel="noopener noreferrer">粤公网安备{police}号</a>}
+      <a href={`mailto:${company.email}`}>{company.email}</a>
+    </div>
+  </div>
+</footer>
+
+<style>
+  footer { color: white; background: #080d13; border-top: 1px solid #ffffff24; }
+  .footer-links, .legal { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+  .footer-links { padding-block: 54px; }
+  nav { display: flex; gap: clamp(22px, 3.2vw, 64px); font-size: .93rem; }
+  .legal { flex-wrap: wrap; }
+  .legal { color: #afbac6; font-size: .83rem; border-top: 1px solid #ffffff24; padding-block: 26px; }
+  nav a:hover, .legal a:hover { color: var(--brand); }
+  @media (max-width: 760px) {
+    .footer-links { padding-block: 36px; flex-wrap: wrap; }
+    nav { order: 3; width: 100%; justify-content: space-between; gap: 4px; font-size: .89rem; }
+    .legal { align-items: flex-start; flex-direction: column-reverse; gap: 10px; }
+  }
+</style>
