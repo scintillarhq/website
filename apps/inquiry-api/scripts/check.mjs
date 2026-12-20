@@ -43,7 +43,7 @@ export function inspect(name, bytes, publicOutput = false) {
     )
   if (publicOutput) {
     rules.push(
-      /测试成员|离线样本|sample@example\.invalid|qa@example\.invalid|下周回访|13800000000|FEISHU_HOOK|FEISHU_SIGNING_KEY/,
+      /测试成员|离线样本|sample@example\.invalid|qa@example\.invalid|下周回访|13800000000|FEISHU_HOOK|FEISHU_SIGNING_KEY|feishu\.cn|forms\.example\.invalid|飞书|群通知/i,
       /\b1[3-9]\d{9}\b/,
       /\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/gi,
     )
@@ -71,7 +71,7 @@ export function verify() {
     if (existsSync(file) && statSync(file).isFile()) inspect(name, readFileSync(file))
   }
   let count = 0
-  for (const dir of ['../admin/dist', 'release/site', 'release/email', 'release/legacy']) {
+  for (const dir of ['../admin/dist', 'release/site', 'release/legacy']) {
     for (const file of paths(dir)) {
       const name = relative(dir, file).replaceAll('\\', '/')
       const bytes = readFileSync(file)

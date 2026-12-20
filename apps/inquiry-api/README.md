@@ -16,25 +16,24 @@ npm run sites
 npm run browser
 ```
 
-- `npm run build` 生成服务端 dist 和独立的 ../admin/dist。测试用随开发依赖提供的 FFmpeg 与 FFprobe，以及本地模拟群接收器。浏览器测试生成 release 下的截图、进程峰值，使用临时库和合成成员。
+- `npm run build` 生成服务端 dist 和独立的 ../admin/dist。测试用随开发依赖提供的 FFmpeg 与 FFprobe和本地隔离库。浏览器测试生成 release 下的截图、进程峰值，使用临时库和合成成员。
 - `npm run clean-test` 在新的系统临时目录复刻三套源码与锁文件，安装、检查、测试并销毁临时目录。需 npm 仓库可用或已有缓存。可通过 BROWSER_CHANNEL 指定已安装的 Chrome 通道。
-- `npm run sites` 构建站内预览、虚构飞书链接和邮件回退站，始终使用演练配置。默认单独构建官网仍走旧入口。
+- `npm run sites` 构建站内预览和邮箱回退站，始终使用演练配置。单独构建默认使用邮箱。
 - 本地预览先按下方的 seed、add 初始化，然后 `npm start`，打开 http://localhost:4175/ 和 http://localhost:4175/admin/。默认 ffmpeg 与 ffprobe 须可从 PATH 运行，或将 FFMPEG 和 FFPROBE 设置为对应可执行文件的绝对路径。浏览器和服务端必须使用同一个来源。
 
 ## 配置
 
-服务端从进程环境读取配置，样例见 .env.example。若本机使用文件，直接运行 `node --env-file=.env dist/server.js`，运维命令使用同一环境。前端按 ../web/.env.example 构建。仅 PUBLIC_ 开头的公开字段可进入官网构建，切勿填入机器人或成员凭据。
+服务端从进程环境读取配置，样例见 .env.example。若本机使用文件，直接运行 `node --env-file=.env dist/server.js`，运维命令使用同一环境。前端按 ../web/.env.example 构建。仅 PUBLIC_ 开头的公开字段可进入官网构建，切勿填入任何凭据。
 
 | 名称 | 用途 |
 | --- | --- |
 | SITE_ORIGIN、PORT | 正式环境用带 HTTPS 的完整来源，不加结尾斜杠。进程只监听 127.0.0.1，默认端口 4175 |
 | DATA_DIR | 开发默认为 state。正式环境要求独立绝对路径，位于静态根和版本目录之外 |
 | INQUIRY_WRITES | on 开放站内收件，off 在落库前返回 503。变更环境后重启 |
-| FEISHU_HOOK、FEISHU_SIGNING_KEY | 仅服务端保管。未填地址时不发送，保留待发记录。签名机器人还需签名密钥。只接入飞书官方 HTTPS 机器人 |
 | FFMPEG、FFPROBE | 生产使用已更新的系统版本，低权限用户、限制资源、禁止媒体工具出网 |
 | PUBLIC_NOTICE_VERSION、PUBLIC_RETENTION_DAYS | 前后端必须一致。preview 和 180 天仅供预览，生产由负责人核准 |
 | PUBLIC_RELEASE、PUBLIC_APPROVED、PUBLIC_ICP、PUBLIC_POLICE_ID | 正式包要求发布与告知核准均为 yes，填入已核准 ICP 展示号。公安备案编号获批后填数字 |
-| PUBLIC_INQUIRY_MODE、PUBLIC_FEISHU_CONTACT_FORM_URL | 官网单独构建时可选 onsite 或 legacy。旧包使用公开表单分享地址，留空走销售邮箱。双包脚本从进程环境取分享地址 |
+| PUBLIC_INQUIRY_MODE | onsite 使用站内表单，legacy 只使用公司邮箱，旧外部表单地址不会生效 |
 
 ## 同源接口
 
@@ -45,13 +44,13 @@ JSON 请求体上限 16 KiB。所有写入都要求匹配 Origin，管理写入�
 | POST /api/inquiries | id 为随机 UUID，source 取 src/slots.ts 的入口键，name、company、contact、consent=true、version 必填，industry、topic、message 可选。相同 id 和内容重试返回同一 reference。变更内容使用新 id |
 | POST /api/admin/login，GET /api/admin/me，POST /api/admin/logout | 登录需要 name、password、code，成功返回 name、role、csrf 和会话 Cookie |
 | GET /api/admin/inquiries | view 可为 total、pending、mine、overdue。search 查公司，支持 status、owner、source 与从 1 开始的 page，每页 15 条。返回权限范围内的 counts、rows、total 与选项 |
-| GET 或 POST /api/admin/inquiries/{ref} | 读取详情与跟进历史。写入 version、status、owner、due、note，due 为 UTC 毫秒或 null。只有管理员可以改负责人。失败通知可由管理员 POST 对应的 /retry |
+| GET 或 POST /api/admin/inquiries/{ref} | 读取详情与跟进历史。写入 version、status、owner、due、note，due 为 UTC 毫秒或 null。只有管理员可以改负责人。旧 /retry 接口对有权限的管理员返回 409，不会补发消息 |
 | GET /api/admin/media，GET /api/admin/media/{id} | 仅管理员可读清单、资源详情、授权记录与私有预览。支持分段读取 |
 | POST /api/admin/media?slot=... | 仅管理员，slot 需 URL 编码。二进制正文，要求 Content-Length 和实际 MIME。成功返回草稿 id。拒绝 multipart、SVG、外部链接和任意路径 |
 | POST /api/admin/media/publish | version 为当前版本号，confirm=true，rights 填署名与授权记录索引。changes 为位置到草稿 ID 的映射，更换视频要同时提供海报。整站媒体回退改传 revert 历史版本号并重新核验授权 |
 | GET /ready | 仅本机检查库版本和可写状态，成功返回 ok=true，禁止外部代理 |
 
-错误体为 JSON 的 error 字段。400 invalid、format、pair 或 slot 表示检查参数、真实格式和配对。401 重新登录，403 检查权限、来源和令牌，404 记录不在可见范围内。409 notice 需刷新告知并重新确认，conflict 需核对当前版本或提交标识。413 与 415 检查尺寸和格式，429 等待后重试，503 检查收件开关与库状态，507 暂停上传核实磁盘。提交失败保留页面输入，可改用销售邮箱。群提醒最多尝试 5 次，超时 6 秒，租约 30 秒，允许使用同一编号核对重复提醒。
+错误体为 JSON 的 error 字段。400 invalid、format、pair 或 slot 表示检查参数、真实格式和配对。401 重新登录，403 检查权限、来源和令牌，404 记录不在可见范围内。409 notice 需刷新告知并重新确认，conflict 需核对当前版本或提交标识。413 与 415 检查尺寸和格式，429 等待后重试，503 检查收件开关与库状态，507 暂停上传核实磁盘。提交失败保留页面输入，可改用销售邮箱。咨询保存后由授权人员在后台查看和跟进。自动通知未启用，新咨询不生成发送记录，旧记录不会自动补发。
 
 ## 运维命令
 
@@ -76,4 +75,4 @@ JSON 请求体上限 16 KiB。所有写入都要求匹配 Origin，管理写入�
 - service 下执行 `npm ci --omit=dev` 后运行 `node dist/server.js`。库版本见 meta/version.json。只反代 /api/，由可信 Nginx 覆盖转发来源地址，管理路径限制访问，禁跨域，管理页脚本只允许同源。代理应为上传路径单独配置体积、限速与超时，其他路径维持小请求限制。
 - 持久化目录含 site.sqlite 及其 WAL、deletions.ndjson、media/private、media/work、media/sets 和 media/current。Linux 同一文件系统内使用硬链接与原子相对软链接，Windows 预览使用复制和文本指针。原则上仅服务账号读写，给 Nginx 仅授予穿越必要父目录和读取活动文件所需的权限。拒绝目录索引及其余路径，禁止把 DATA_DIR 整体映射成静态根。
 - 仅允许 meta/material.json 的 11 个固定 /media/ 路径映射到 media/current。保留 Range、禁用 open_file_cache、ETag、If-Modified-Since 和持久缓存。默认去重容量与空闲保留各 5 GiB。图片 ≤10 MiB、2500 万像素，限 JPEG、PNG、WebP。H.264 MP4 ≤50 MiB、60 秒，宽 ≤2560、高 ≤1080，发布后静音。保留历史文件，不自动清理已发布版本。
-- 切换前核准素材授权、备案、隐私文案、实际保留天数、成员、机器人、备份目标和主机余量。先隔离联调与恢复演练，再开放站内收件。回退时将 INQUIRY_WRITES 设为 off 并重启，必要时清空群通知地址暂停外发，切回已验证的 legacy 静态根。保留库与媒体，核对切换窗口内两边的提交和待发记录。仅素材异常时通过后台按历史版本回退，无需回滚业务库。
+- 切换前核准素材授权、备案、隐私文案、实际保留天数、成员、值守安排、备份目标和主机余量。先隔离联调与恢复演练，再开放站内收件。回退时将 INQUIRY_WRITES 设为 off 并重启，切回已验证的 legacy 静态根。保留库与媒体，核对切换窗口内新增咨询及跟进记录。仅素材异常时通过后台按历史版本回退，无需回滚业务库。

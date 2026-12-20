@@ -2,11 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
-import { createServer } from 'node:http'
 import { Store, day } from '../dist/store.js'
 import { seed } from '../dist/media.js'
 import { ingest } from '../dist/import.js'
-import { deliver } from '../dist/inbox.js'
 import { journal, initializeJournal, erase, expire, restore, snapshot } from '../dist/recovery.js'
 import { context, message } from './fixture.mjs'
 
@@ -69,7 +67,7 @@ test('consistent online snapshot, replay and fail-closed isolated recovery', asy
   await a('inquiries/' + ref, { version: 1, status: '跟进中', note: '回访' })
   ingest(db, 'table', csv(record), true)
   const keep = await submit()
-  db.run("UPDATE delivery SET state='failed' WHERE ref=?", keep)
+  db.run("INSERT INTO delivery(ref,state) VALUES(?,'failed')", keep)
   const root = join(dir, 'copy'),
     target = join(dir, 'isolated')
   const [saved] = await Promise.all([snapshot(db, root), submit()])
@@ -122,19 +120,17 @@ test('session rotation invalidates previous cookie, filters paginate and mask co
   assert.equal(page.json().rows.length, 1)
   assert.doesNotMatch(page.body, /13800000000|纯文本/)
 })
-test('real timeout retries a persisted notification without losing receipt', async (t) => {
-  const { db, submit, opt } = context(t)
-  const hook = createServer(() => {})
-  await new Promise((resolve) => hook.listen(0, '127.0.0.1', resolve))
-  t.after(() => {
-    hook.closeAllConnections()
-    hook.close()
-  })
-  opt.hook = 'http://127.0.0.1:' + hook.address().port
-  const ref = await submit()
-  await deliver(db, opt)
-  const row = db.one('SELECT * FROM delivery WHERE ref=?', ref)
-  assert.equal(row.attempt, 1)
-  assert.equal(row.state, 'pending')
-  assert.ok(db.one('SELECT ref FROM inquiries WHERE ref=?', ref))
+test('on-site inquiries survive reopening without queued notifications', async (t) => {
+  const { db, submit } = context(t)
+  const data = message()
+  const ref = await submit(data)
+  assert.equal(await submit(data), ref)
+  const reader = new Store(db.root, true)
+  try {
+    assert.equal(reader.one('SELECT count(*) n FROM inquiries').n, 1)
+    assert.equal(reader.one('SELECT contact FROM inquiries WHERE ref=?', ref).contact, data.contact)
+    assert.equal(reader.one('SELECT 1 FROM delivery'), undefined)
+  } finally {
+    reader.close()
+  }
 })

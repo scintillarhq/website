@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { Store, payload, str, requireThat } from './store.js'
+import { Fault, Store, payload, str, requireThat } from './store.js'
 import type { User } from './auth.js'
 import { actions } from './slots.js'
 const states = ['待处理', '已联系', '跟进中', '已归档', '无效']
@@ -111,16 +111,7 @@ export function work(app: FastifyInstance, s: Store) {
     })
   })
   app.post<{ Params: { ref: string } }>(root + '/:ref/retry', async (req) => {
-    const item = authorize(req.member, req.params.ref, true)
-    requireThat(
-      s.run(
-        "UPDATE delivery SET state='pending',next=0,attempt=0 WHERE ref=? AND state='failed'",
-        item.ref,
-      ).changes,
-      'conflict',
-      409,
-    )
-    s.audit(req.member.name, 'retry', item.ref)
-    return { ok: true }
+    authorize(req.member, req.params.ref, true)
+    throw new Fault(409, 'notifications_disabled')
   })
 }

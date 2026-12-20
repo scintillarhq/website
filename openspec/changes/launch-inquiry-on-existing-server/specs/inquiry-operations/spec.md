@@ -29,15 +29,16 @@ Operations SHALL accept only an identified tested release with separate rollback
 - **THEN** public activation is withheld and the identified defect is returned to the responsible owner
 
 ### Requirement: Authorized end-to-end validation
-The release SHALL demonstrate on a restricted test dataset that real delivery configuration works, notification failure does not lose records and historical intake can be reconciled without spurious alerts. Evidence MUST be redacted.
+The release SHALL demonstrate on a restricted test dataset that storage and staff follow-up work independently of outbound notifications. Evidence MUST be redacted.
 
-#### Scenario: Controlled live integration
-- **WHEN** an operator submits an authorized synthetic inquiry twice with the same identity and exercises an approved test group, delivery failure, retry, assignment and follow-up
-- **THEN** exactly one inquiry exists, the notification contains no customer content, unauthorized users cannot retrieve it and the authorized owner sees the history
+#### Scenario: Intake with no external provider
+- **WHEN** an operator submits the same synthetic inquiry twice with notifications unconfigured, assigns it, follows up and revokes the test member
+- **THEN** there is one stored inquiry with a stable reference, authorized staff see its history, revoked sessions lose access and no external message is sent
 
-#### Scenario: A historical record arrives during transition
-- **WHEN** the last old-form submission arrives after the baseline export
-- **THEN** the reconciliation includes the late record once, accounts for skipped and quarantined rows and preserves the old intake path until handoff is verified
+#### Scenario: First launch with no historical records
+- **WHEN** the operator prepares the production store for first use with no historical inquiries
+- **THEN** the production store is isolated from rehearsal records, users and delivery events, the public form submits on site and the fallback uses the company mailbox
+- **AND** neither release relies on Feishu, and no historical import, provider authorization or external test message is required
 
 ### Requirement: Media deployment and continuity
 The release SHALL seed the eleven approved media files only when required, keep managed assets outside replaceable builds and enforce separate access to public content and private media operations. Restarts, backups and application rollback MUST preserve managed versions and inquiry history. The operator SHALL review disk and transfer impact before accepting a larger video.
@@ -70,7 +71,7 @@ Operations SHALL keep an independent encrypted backup no older than 24 hours, ve
 #### Scenario: Intake or authorization regresses after cutover
 - **WHEN** write failures, unauthorized exposure or inconsistent counts are observed
 - **THEN** affected access closes, new records and pending work are preserved, and an approved prior entry path or restricted state is restored
-- **AND** operators reconcile both intake windows and reapply deletion decisions before reopening
+- **AND** operators reconcile accepted on-site inquiries across the cutover window and reapply deletion decisions before reopening
 
 #### Scenario: Only the notification provider is unavailable
 - **WHEN** valid inquiries remain safely stored and only delivery fails

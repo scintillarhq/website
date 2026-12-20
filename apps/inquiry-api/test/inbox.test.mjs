@@ -1,9 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { Store } from '../dist/store.js'
-import { deliver } from '../dist/inbox.js'
 import { suspend } from '../dist/auth.js'
 import { context, message } from './fixture.mjs'
 
@@ -53,38 +51,23 @@ test('concurrent submission and transaction failure', async (t) => {
   const refs = await Promise.all(Array.from({ length: 10 }, () => submit(b)))
   assert.ok(refs[0] && new Set(refs).size === 1)
   assert.equal((await request('/api/inquiries', { ...b, name: '其他' })).statusCode, 409)
-  db.db.exec("CREATE TRIGGER fail BEFORE INSERT ON delivery BEGIN SELECT RAISE(ABORT,'disk full'); END")
+  db.db.exec("CREATE TRIGGER fail AFTER INSERT ON inquiries BEGIN SELECT RAISE(ABORT,'disk full'); END")
   assert.equal((await request('/api/inquiries', message())).statusCode, 503)
-  assert.equal(db.all('SELECT * FROM delivery').length, 1)
+  assert.equal(db.all('SELECT * FROM delivery').length, 0)
   assert.equal(db.all('SELECT * FROM inquiries').length, 1)
 })
-test('provider business errors, interrupted lease, bounded retries, redaction and manual retry', async (t) => {
-  const { db, opt, submit, login } = context(t)
-  const sent = []
-  let ok = false
-  const hook = createServer(async (req, res) => {
-    let b = ''
-    for await (const c of req) b += c
-    sent.push(JSON.parse(b))
-    res.end(JSON.stringify({ code: ok ? 0 : 100 }))
-  })
-  await new Promise((resolve) => hook.listen(0, '127.0.0.1', resolve))
-  t.after(() => hook.close())
-  opt.hook = 'http://127.0.0.1:' + hook.address().port
+test('standalone intake leaves old delivery records inert', async (t) => {
+  const { db, submit, login } = context(t)
   const ref = await submit()
-  db.run("UPDATE delivery SET state='sending',lease='old',next=500")
-  assert.equal(await deliver(db, opt, 400), false)
-  for (let i = 1; i <= 6; i++) await deliver(db, opt, i * 10000000)
-  assert.equal(sent.length, 5)
-  assert.equal(db.one('SELECT state FROM delivery').state, 'failed')
-  assert.ok(sent[0].content.text.includes(ref))
-  assert.doesNotMatch(JSON.stringify(sent), /测试成员|离线样本|sample@|纯文本/)
   const admin = await login()
-  assert.equal((await admin('inquiries/' + ref + '/retry', {})).statusCode, 200)
-  ok = true
-  await deliver(db, opt)
-  assert.equal(db.one('SELECT state FROM delivery').state, 'sent')
+  assert.equal((await admin('inquiries/' + ref)).json().state, null)
+  db.run("INSERT INTO delivery(ref,state) VALUES(?,'failed')", ref)
+  assert.equal((await admin('inquiries/' + ref + '/retry', {})).statusCode, 409)
+  assert.equal(db.one('SELECT state FROM delivery WHERE ref=?', ref).state, 'failed')
+  assert.equal((await admin('inquiries/' + ref, { version: 1, status: '跟进中' })).statusCode, 200)
+  assert.equal((await admin('inquiries/' + ref)).json().status, '跟进中')
 })
+
 test('session expiry, csrf, otp replay, login limit, role visibility, transfer & audit', async (t) => {
   const { db, submit, request, login } = context(t)
   const ref = await submit(),

@@ -123,6 +123,8 @@ test('admin workflow, untrusted text, private previews, shared replacement and f
   await page.screenshot({ path: 'release/dashboard.png' })
   await row.click()
   const detail = page.locator('dialog')
+  await expect(detail).toContainText('自动通知未启用')
+  await expect(detail.getByRole('button', { name: '重新发送' })).toHaveCount(0)
   await expect(detail.locator('.message')).toHaveText(message().message)
   await expect(detail.locator('.message b')).toHaveCount(0)
   await detail.locator('[name=owner]').selectOption('sales')
@@ -211,20 +213,17 @@ test('homepage movie and motion controls, portrait and old site fallback', async
   await expect(plain.locator('.intro a')).toHaveAttribute('href', /^mailto:/)
   await expect(plain.locator('form button')).toBeDisabled()
   await plain.close()
-  for (const [site, link] of [
-    ['legacy', 'https://forms.example.invalid/sample'],
-    ['email', 'mailto:sales@scintillar.cn'],
-  ]) {
-    const [fallback, origin] = await serve(site)
-    try {
-      await page.goto(origin + '/')
-      await expect(page.locator('a[data-inquiry]').first()).toHaveAttribute('href', link)
-      await expect(page.locator('[src="/images/hero-poster.jpg"]')).toBeVisible()
-      await page.goto(origin + '/inquiry/')
-      await expect(page.locator('form')).toHaveCount(0)
-    } finally {
-      fallback.server.closeAllConnections()
-      await fallback.close()
-    }
+  await page.goto(base + '/privacy/')
+  await expect(page.locator('body')).not.toContainText('飞书')
+  const [fallback, origin] = await serve('legacy')
+  try {
+    await page.goto(origin + '/')
+    await expect(page.locator('a[data-inquiry]').first()).toHaveAttribute('href', 'mailto:sales@scintillar.cn')
+    await expect(page.locator('[src="/images/hero-poster.jpg"]')).toBeVisible()
+    await page.goto(origin + '/inquiry/')
+    await expect(page.locator('form')).toHaveCount(0)
+  } finally {
+    fallback.server.closeAllConnections()
+    await fallback.close()
   }
 })

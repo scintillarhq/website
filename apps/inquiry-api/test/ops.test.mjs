@@ -19,7 +19,7 @@ test('CLI bootstrap, disabled member, real process readiness, restart and isolat
     PORT: '0',
     PUBLIC_RETENTION_DAYS: '180',
     PUBLIC_NOTICE_VERSION: 'preview',
-    FEISHU_HOOK: '',
+    FEISHU_HOOK: 'invalid-obsolete-setting',
     FEISHU_SIGNING_KEY: '',
   }
   const run = (...args) => {

@@ -105,8 +105,6 @@ export type Options = {
   origin: string
   notice: string
   days: number
-  hook?: string
-  deliveryKey?: string
   ffmpeg?: string
   ffprobe?: string
   quota?: number

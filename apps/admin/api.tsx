@@ -15,7 +15,7 @@ export type Entry = {
   history: EventItem[]
   due: number | null
   version: number
-  state: string
+  state: string | null
   original_source?: string
   notice: string | null
   consent: number | null

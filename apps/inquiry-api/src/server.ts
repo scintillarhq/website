@@ -4,7 +4,6 @@ import { pathToFileURL } from 'node:url'
 import type { FastifyInstance } from 'fastify'
 import { Store, requireThat, type Options } from './store.js'
 import { application } from './app.js'
-import { deliver } from './inbox.js'
 import { replay } from './recovery.js'
 import { reconcile, directory, active } from './library.js'
 import { files } from './slots.js'
@@ -31,26 +30,12 @@ export function config(): Options {
         notice !== 'preview',
       'production_settings',
     )
-  const hook = env.FEISHU_HOOK
-  if (hook) {
-    const target = new URL(hook)
-    requireThat(
-      target.origin === 'https://open.feishu.cn' &&
-        !target.username &&
-        !target.password &&
-        target.pathname.startsWith('/open-apis/bot/v2/hook/') &&
-        url.protocol === 'https:',
-      'hook',
-    )
-  }
   requireThat(!env.INQUIRY_WRITES || ['on', 'off'].includes(env.INQUIRY_WRITES), 'writes')
   return {
     paused: env.INQUIRY_WRITES === 'off',
     origin,
     days,
     notice,
-    hook,
-    deliveryKey: env.FEISHU_SIGNING_KEY,
     ffmpeg: env.FFMPEG || undefined,
     ffprobe: env.FFPROBE || undefined,
   }
@@ -94,18 +79,7 @@ export async function start() {
   requireThat(active(db), 'seed_media_first')
   const app = application(db, opt)
   if (opt.origin.startsWith('http://localhost:')) preview(app, db)
-  let worker: Promise<unknown> | undefined
-  const timer = setInterval(() => {
-    if (!worker && opt.hook)
-      worker = deliver(db, opt)
-        .catch(() => app.log.error('delivery'))
-        .finally(() => {
-          worker = undefined
-        })
-  }, 3000)
   app.addHook('onClose', async () => {
-    clearInterval(timer)
-    await worker
     db.close()
   })
   const stop = () => void app.close()

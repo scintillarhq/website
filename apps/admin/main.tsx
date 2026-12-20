@@ -222,7 +222,6 @@ function Inbox({ member }: { member: Member }) {
             <span>{list.sources[item.source]}</span>
             <span>
               <mark>{item.status}</mark>
-              {item.state === 'failed' && <small className="warning">通知失败</small>}
             </span>
             <span>{item.owner || '未分配'}</span>
             <span>{date(item.created)}</span>
@@ -339,30 +338,7 @@ function Detail({
               ? '隐私告知 ' + item.notice + ' · ' + date(item.consent)
               : '历史记录 · 无可核实的同意时间'}
           </small>
-          {item.state && (
-            <p>
-              群通知 ·{' '}
-              {
-                (
-                  { pending: '待发送', sending: '发送中', failed: '发送失败', sent: '已发送' } as Record<
-                    string,
-                    string
-                  >
-                )[item.state]
-              }{' '}
-              {item.state === 'failed' && member.role === 'admin' && (
-                <button
-                  onClick={() =>
-                    api(path + '/retry', {})
-                      .then(load)
-                      .catch((e) => fail(e.message))
-                  }
-                >
-                  重新发送
-                </button>
-              )}
-            </p>
-          )}
+          <p>自动通知未启用，请在后台查看新咨询。</p>
           <form key={item.version} onSubmit={save}>
             <div className="filters">
               <label>

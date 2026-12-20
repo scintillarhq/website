@@ -1,18 +1,15 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import { dirname, relative, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { slots, verifySlots } from '../dist/slots.js'
 const fixture = process.argv.includes('--test')
-const external = fixture
-  ? 'https://forms.example.invalid/sample'
-  : process.env.PUBLIC_FEISHU_CONTACT_FORM_URL || ''
-if (external && !/^https:\/\/[\w.-]+\//.test(external)) throw Error('Invalid legacy form link')
-function build(name, live, form = '', settings = {}) {
+function build(name, live, settings = {}) {
   const env = {
     ...process.env,
     ASTRO_TELEMETRY_DISABLED: '1',
     PUBLIC_INQUIRY_MODE: live ? 'onsite' : 'legacy',
-    PUBLIC_FEISHU_CONTACT_FORM_URL: form || ' ',
+    PUBLIC_FEISHU_CONTACT_FORM_URL: fixture ? 'https://forms.example.invalid/unused' : ' ',
     PUBLIC_RELEASE: fixture ? 'no' : 'yes',
     ...(fixture
       ? {
@@ -27,11 +24,22 @@ function build(name, live, form = '', settings = {}) {
   }
   delete env.FEISHU_HOOK
   delete env.FEISHU_SIGNING_KEY
-  execFileSync(
-    process.execPath,
-    ['node_modules/astro/astro.js', 'build', '--outDir', '../inquiry-api/release/' + name],
-    { cwd: '../web', env, stdio: 'pipe' },
-  )
+  // Astro stages out-of-root builds under web/.astro. Failed fixtures must not share it.
+  const web = fs.realpathSync('../web')
+  const negative = name === 'invalid' ? fs.mkdtempSync(resolve(web, '.inquiry-test-')) : null
+  const outDir = negative ? relative(web, negative) : '../inquiry-api/release/' + name
+  try {
+    execFileSync(process.execPath, ['node_modules/astro/astro.js', 'build', '--outDir', outDir], {
+      cwd: web,
+      env,
+      stdio: 'pipe',
+    })
+  } finally {
+    if (negative && dirname(fs.realpathSync(negative)) === web) {
+      fs.rmSync(negative, { recursive: true, force: true, maxRetries: 3 })
+    }
+  }
+  assert(!fs.readdirSync('release/' + name).some((file) => /^(chunks$|manifest.*\.mjs$)/.test(file)))
   const pages = {}
   for (const [label, path, actions] of [
     ['首页', 'index', ['home']],
@@ -51,7 +59,7 @@ function build(name, live, form = '', settings = {}) {
     )
     for (const [, href, source] of links)
       assert.ok(
-        href === (live ? '/inquiry/?from=' + source : form || 'mailto:sales@scintillar.cn'),
+        href === (live ? '/inquiry/?from=' + source : 'mailto:sales@scintillar.cn'),
         'unexpected action ' + source,
       )
     if (env.PUBLIC_ICP?.trim())
@@ -59,7 +67,7 @@ function build(name, live, form = '', settings = {}) {
     else assert.ok(!html.includes('ICP备'))
     if (env.PUBLIC_POLICE_ID?.trim())
       assert.ok(html.includes('https://beian.mps.gov.cn/#/query/webSearch?code=' + env.PUBLIC_POLICE_ID))
-    if (live && external) assert.ok(!html.includes(external))
+    assert.doesNotMatch(html, /feishu\.cn|forms\.example\.invalid|飞书/i)
     assert.ok(
       links.every((link) =>
         html
@@ -77,12 +85,11 @@ if (fixture) {
     { PUBLIC_ICP: '测试ICP备00000000号-0', PUBLIC_APPROVED: 'no' },
   ]) {
     assert.throws(
-      () => build('invalid', true, '', { ...extra, PUBLIC_RELEASE: 'yes' }),
+      () => build('invalid', true, { ...extra, PUBLIC_RELEASE: 'yes' }),
       (e) => /Missing (verified|approved)/.test(String(e.stderr) + String(e.stdout)),
     )
   }
-  build('email', false)
 }
-build('legacy', false, external)
-build('site', true, external)
+build('legacy', false)
+build('site', true)
 fs.writeFileSync('release/placements.json', JSON.stringify(slots, null, 2))
