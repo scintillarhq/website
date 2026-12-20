@@ -1,0 +1,22 @@
+[Unit]
+Description=Verify and activate a restricted site delivery
+
+[Service]
+ExecStart=/usr/bin/python3 -I -B /opt/scintillar-stage/drop/receiver.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/scintillar-stage/auto
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+RuntimeMaxSec=160
+MemoryMax=160M
+TasksMax=12

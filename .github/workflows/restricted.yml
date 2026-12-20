@@ -1,0 +1,92 @@
+name: Deploy restricted website
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository_id == '1430714823' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    outputs:
+      digest: ${{ steps.bundle.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/inquiry-api/.nvmrc
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: |
+          for app in web admin inquiry-api; do
+            npm ci --prefix "apps/$app" --replace-registry-host=always --registry=https://registry.npmjs.org --no-audit --no-fund
+          done
+      - name: Test with a generated clip and build the rehearsal release
+        working-directory: apps/inquiry-api
+        run: |
+          node ../../ops/restricted/fixture.cjs
+          npm run release
+          tail -n 10 release/results.txt
+          tail -n 6 release/browser.txt
+      - name: Check the receiver and package website files
+        id: bundle
+        run: |
+          python3 -B -m unittest discover -s ops/restricted -v
+          python3 -B ops/restricted/bundle.py
+          echo "digest=$(sha256sum stage.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stage-${{ github.run_id }}
+          path: stage.json
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  deliver:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    environment: scin-restricted
+    concurrency:
+      group: scin-restricted
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: stage-${{ github.run_id }}
+      - name: Verify package and current master
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  stage.json\n' "$DIGEST" | sha256sum -c -
+          jq -e --arg sha "$GITHUB_SHA" --argjson run "$GITHUB_RUN_NUMBER" '.commit == $sha and .run == $run' stage.json >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Send only to the pinned restricted receiver
+        env:
+          STAGE_KEY: ${{ secrets.SCIN_STAGE_KEY }}
+          STAGE_HOST: ${{ secrets.SCIN_STAGE_HOST }}
+          HOST_KEY: ${{ secrets.SCIN_STAGE_HOST_KEY }}
+        run: |
+          set -eu
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -f "$dir/key" "$dir/known_hosts"; rmdir "$dir"' EXIT
+          [[ "$STAGE_HOST" =~ ^[0-9.]+$ && "$HOST_KEY" == ssh-ed25519\ * ]]
+          printf '%s\n' "$STAGE_KEY" > "$dir/key"
+          unset STAGE_KEY
+          printf '%s %s\n' "$STAGE_HOST" "$HOST_KEY" > "$dir/known_hosts"
+          endpoint=(ssh -F /dev/null -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+            -o "UserKnownHostsFile=$dir/known_hosts" -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=20
+            -o ServerAliveInterval=12 -o ServerAliveCountMax=4 -i "$dir/key" "scin-drop@$STAGE_HOST")
+          result=$("${endpoint[@]}" probe </dev/null)
+          test "$result" = "restricted-upload-only"
+          reply=$("${endpoint[@]}" deliver < stage.json)
+          test "$reply" = "ready $GITHUB_SHA"
+          echo "Verified restricted deployment of $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

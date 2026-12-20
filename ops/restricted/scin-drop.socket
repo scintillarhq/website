@@ -1,0 +1,13 @@
+[Unit]
+Description=Local socket for restricted site delivery
+
+[Socket]
+ListenStream=/run/scin-drop.sock
+SocketUser=scin-drop
+SocketMode=0600
+Accept=yes
+MaxConnections=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

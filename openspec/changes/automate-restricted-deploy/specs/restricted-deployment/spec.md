@@ -1,0 +1,34 @@
+## Purpose
+
+为官网主分支提供可复核的受限站点自动交付，隔离公开源码、授权素材与服务器状态，保证交付失败时可以继续使用上一个通过验收的版本。
+
+## ADDED Requirements
+
+### Requirement: Verified master release
+The system SHALL deploy only the repository's current master push after build, type, application, browser and distribution checks succeed.
+
+#### Scenario: Latest push succeeds
+- **WHEN** the latest master commit passes validation
+- **THEN** the restricted site reports the deployed commit and serves the validated pages and admin bundle
+
+#### Scenario: Failed or superseded build
+- **WHEN** a check fails, another branch is pushed or a stale run attempts delivery
+- **THEN** the run cannot replace a newer deployment
+
+### Requirement: Constrained delivery
+The system SHALL restrict the SSH credential to a bounded release upload, pin the host identity and reject incompatible packages before switching.
+
+#### Scenario: Untrusted input
+- **WHEN** a command, invalid path, damaged file, unauthorized release mode or incompatible dependency set is supplied
+- **THEN** delivery fails without running supplied commands or changing the active version
+
+### Requirement: Recoverable isolation
+The system SHALL leave public routing, server-owned media and persistent inquiry data outside the automatic release and roll back a failed activation.
+
+#### Scenario: New release is unhealthy
+- **WHEN** the readiness or restricted site smoke check fails after activation
+- **THEN** the previous version is restored, rechecked and the delivery reports failure
+
+#### Scenario: Release preserves isolation
+- **WHEN** delivery succeeds
+- **THEN** the public site remains unchanged, administrative routes remain isolated, and the media service still serves the original authorized video or its managed replacement
