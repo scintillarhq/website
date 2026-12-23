@@ -1,5 +1,8 @@
-name: Deploy restricted website
+name: Website checks and restricted deployment
 on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [master]
 
@@ -8,7 +11,12 @@ permissions:
 
 jobs:
   build:
-    if: github.repository_id == '1430714823' && !github.event.deleted
+    # Required by the master ruleset. Keep this check name unique and stable.
+    name: Website CI
+    if: github.event_name == 'pull_request' || (github.repository_id == '1430714823' && !github.event.deleted)
+    concurrency:
+      group: website-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     outputs:
@@ -39,7 +47,9 @@ jobs:
           python3 -B -m unittest discover -s ops/restricted -v
           python3 -B ops/restricted/bundle.py
           echo "digest=$(sha256sum stage.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Upload verified master package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository_id == '1430714823' && !github.event.deleted
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stage-${{ github.run_id }}
           path: stage.json
@@ -49,6 +59,7 @@ jobs:
 
   deliver:
     needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository_id == '1430714823' && !github.event.deleted
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     environment: scin-restricted
