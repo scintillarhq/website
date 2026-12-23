@@ -4,7 +4,7 @@
 
 ## 从空目录运行
 
-使用 .nvmrc 固定的 Node.js 22.23.5 与随附 npm，准备本机 Chrome。按原项目交接方式，将已授权的首屏视频单独放入 `../web/public/videos/hero.mp4`，核对同目录树下的海报与十张图片。片源与运行数据不进 Git。不要在源码目录存放真实导出。
+使用 .nvmrc 固定的 Node.js 22.23.5 与随附 npm，本机通过 `CHROME_HEADLESS_SHELL` 指定独立 Chrome Headless Shell。macOS 未设置时使用 `$HOME/.local/share/codex-web-tests/current/chrome-headless-shell`，缺失时先修复路径。按原项目交接方式，将已授权的首屏视频单独放入 `../web/public/videos/hero.mp4`，核对同目录树下的海报与十张图片。片源与运行数据不进 Git。不要在源码目录存放真实导出。
 
 ```sh
 npm ci --prefix ../web
@@ -17,7 +17,7 @@ npm run browser
 ```
 
 - `npm run build` 生成服务端 dist 和独立的 ../admin/dist。测试用随开发依赖提供的 FFmpeg 与 FFprobe和本地隔离库。浏览器测试生成 release 下的截图、进程峰值，使用临时库和合成成员。
-- `npm run clean-test` 在新的系统临时目录复刻三套源码与锁文件，安装、检查、测试并销毁临时目录。需 npm 仓库可用或已有缓存。可通过 BROWSER_CHANNEL 指定已安装的 Chrome 通道。
+- `npm run clean-test` 在新的系统临时目录复刻三套源码与锁文件，安装、检查、测试并销毁临时目录。需 npm 仓库可用或已有缓存。非 macOS 环境未设置独立浏览器路径时，使用 `BROWSER_CHANNEL` 指定的通道，默认是云端使用的 `chrome`。
 - `npm run sites` 构建站内预览和邮箱回退站，始终使用演练配置。单独构建默认使用邮箱。
 - 本地预览先按下方的 seed、add 初始化，然后 `npm start`，打开 http://localhost:4175/ 和 http://localhost:4175/admin/。默认 ffmpeg 与 ffprobe 须可从 PATH 运行，或将 FFMPEG 和 FFPROBE 设置为对应可执行文件的绝对路径。浏览器和服务端必须使用同一个来源。
 

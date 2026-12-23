@@ -1,4 +1,14 @@
 import { defineConfig } from '@playwright/test'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+// On macOS use the isolated shell even when the test runner did not inherit the environment.
+const executablePath =
+  process.env.CHROME_HEADLESS_SHELL ||
+  (process.platform === 'darwin'
+    ? join(homedir(), '.local/share/codex-web-tests/current/chrome-headless-shell')
+    : undefined)
+
 export default defineConfig({
   testDir: 'browser',
   workers: 1,
@@ -7,7 +17,9 @@ export default defineConfig({
   reporter: 'list',
   use: {
     actionTimeout: 8000,
-    channel: process.env.BROWSER_CHANNEL || 'chrome',
+    ...(executablePath
+      ? { launchOptions: { executablePath } }
+      : { channel: process.env.BROWSER_CHANNEL || 'chrome' }),
     headless: true,
     viewport: { width: 1366, height: 900 },
     locale: 'zh-CN',
