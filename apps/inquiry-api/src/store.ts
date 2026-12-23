@@ -1,4 +1,4 @@
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { DatabaseSync, type SQLInputValue, type SQLOutputValue } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
@@ -15,17 +15,19 @@ export function requireThat(ok: unknown, code = 'invalid', status = 400): assert
 }
 export function str(v: unknown, max: number, optional = false) {
   if (optional && v == null) return ''
-  requireThat(typeof v === 'string' && v.length <= max && !v.includes('\0') && (optional || v.trim()))
+  requireThat(
+    typeof v === 'string' && v.length <= max && !v.includes('\0') && (optional || v.trim()),
+  )
   return v.trim()
 }
-export function payload(v: unknown): Record<string, any> {
+export function payload(v: unknown): Record<string, unknown> {
   requireThat(v && typeof v === 'object' && !Array.isArray(v))
-  return v as Record<string, any>
+  return v as Record<string, unknown>
 }
 export const token = () => randomBytes(32).toString('hex')
 export const hash = (s: string | Buffer) => createHash('sha256').update(s).digest('hex')
 export const day = 86400000
-export type Row = Record<string, any>
+type Row = Record<string, SQLOutputValue>
 const migrations = [
   `CREATE TABLE users(name TEXT PRIMARY KEY,role TEXT NOT NULL CHECK(role IN ('admin','staff')),password TEXT NOT NULL, secret TEXT NOT NULL,enabled INTEGER DEFAULT 1, counter INTEGER DEFAULT -1);
 CREATE TABLE sessions(id TEXT PRIMARY KEY,user TEXT REFERENCES users(name),csrf TEXT,expires INTEGER);
@@ -62,17 +64,17 @@ export class Store {
       'PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL',
     )
     this.tx(() => {
-      const version = this.one('PRAGMA user_version')!.user_version
+      const version = this.one<{ user_version: number }>('PRAGMA user_version')!.user_version
       requireThat(version <= migrations.length, 'newer_schema')
       for (let i = version; i < migrations.length; i++)
         this.db.exec(migrations[i] + 'PRAGMA user_version=' + (i + 1))
     })
   }
-  one(sql: string, ...args: SQLInputValue[]): Row | undefined {
-    return this.db.prepare(sql).get(...args)
+  one<T extends Row = Row>(sql: string, ...args: SQLInputValue[]): T | undefined {
+    return this.db.prepare(sql).get(...args) as T | undefined
   }
-  all(sql: string, ...args: SQLInputValue[]): Row[] {
-    return this.db.prepare(sql).all(...args)
+  all<T extends Row = Row>(sql: string, ...args: SQLInputValue[]): T[] {
+    return this.db.prepare(sql).all(...args) as T[]
   }
   run(sql: string, ...args: SQLInputValue[]) {
     return this.db.prepare(sql).run(...args)
@@ -93,7 +95,11 @@ export class Store {
   }
   ready() {
     this.tx(() => {
-      requireThat(this.one('PRAGMA user_version')?.user_version === migrations.length, 'schema', 503)
+      requireThat(
+        this.one('PRAGMA user_version')?.user_version === migrations.length,
+        'schema',
+        503,
+      )
       this.run('DELETE FROM sessions WHERE expires<=?', Date.now())
     })
   }

@@ -7,68 +7,20 @@ import {
   symlinkSync,
   writeFileSync,
   linkSync,
-  statSync,
-  statfsSync,
   copyFileSync,
   constants,
 } from 'node:fs'
 import { join, dirname, basename } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { Store, hash, requireThat, str, payload, type Options } from './store.js'
+import type { Asset, Edition, Manifest, MediaLibrary } from '../../contracts/admin.js'
+import { type Store, hash, requireThat, str, payload, type Options } from './store.js'
 import { slots, files } from './slots.js'
+import { mediaDir, blob, defaultQuota } from './assets.js'
 
-export type Manifest = Record<string, string>
-export const MB = 1024 * 1024
-export const mediaDir = (s: Store) => join(s.root, 'media')
-export const blob = (s: Store, digest: string) => {
-  requireThat(/^[0-9a-f]{64}$/.test(digest), 'digest')
-  return join(mediaDir(s), 'private', digest)
-}
-export function space(s: Store, opt: Options, required: number, digest?: string) {
-  const stats = statfsSync(s.root)
-  const used = s.one('SELECT coalesce(sum(size),0) n FROM (SELECT DISTINCT digest,size FROM assets)')!.n
-  const already = digest && s.one('SELECT 1 FROM assets WHERE digest=?', digest)
-  requireThat(
-    stats.bavail * stats.bsize - required >= (opt.reserve ?? 5120 * MB) &&
-      (already || used + required <= (opt.quota ?? 5120 * MB)),
-    'space',
-    507,
-  )
-}
-export function saveAsset(
-  s: Store,
-  slot: string,
-  path: string,
-  actor: string,
-  meta: { width: number; height: number; duration: number },
-  opt: Options,
-) {
-  requireThat(files.includes(slot), 'slot')
-  const size = statSync(path).size
-  requireThat(size > 0 && size <= (slot === files[1] ? 50 : 10) * MB, 'size', 413)
-  const digest = hash(readFileSync(path))
-  space(s, opt, size, digest)
-  const dest = blob(s, digest)
-  mkdirSync(dirname(dest), { recursive: true, mode: 0o700 })
-  if (!existsSync(dest)) copyFileSync(path, dest, constants.COPYFILE_EXCL)
-  requireThat(hash(readFileSync(dest)) === digest, 'corrupt')
-  const id = randomUUID()
-  s.run(
-    'INSERT INTO assets VALUES(?,?,?,?,?,?,?,?,?)',
-    id,
-    slot,
-    digest,
-    size,
-    meta.width,
-    meta.height,
-    meta.duration,
-    actor,
-    Date.now(),
-  )
-  return id
-}
-export function manifest(s: Store, id: number): Manifest {
-  const row = s.one('SELECT manifest FROM editions WHERE id=?', id)
+type StoredEdition = Omit<Edition, 'manifest'> & { manifest: string }
+
+export function manifest(store: Store, id: number): Manifest {
+  const row = store.one<{ manifest: string }>('SELECT manifest FROM editions WHERE id=?', id)
   requireThat(row, 'unknown_version', 404)
   const data: Manifest = JSON.parse(row.manifest)
   requireThat(
@@ -77,25 +29,30 @@ export function manifest(s: Store, id: number): Manifest {
   )
   return data
 }
-export const edition = (s: Store) =>
-  s.one('SELECT id FROM editions WHERE active=1')?.id as number | undefined
-export function active(s: Store) {
-  const path = join(mediaDir(s), 'current')
+export const edition = (store: Store) =>
+  store.one<{ id: number }>('SELECT id FROM editions WHERE active=1')?.id
+export function active(store: Store) {
+  const path = join(mediaDir(store), 'current')
   if (!existsSync(path)) return undefined
-  const id = process.platform === 'win32' ? readFileSync(path, 'utf8') : basename(readlinkSync(path))
+  const id =
+    process.platform === 'win32' ? readFileSync(path, 'utf8') : basename(readlinkSync(path))
   requireThat(/^[1-9]\d*$/.test(id), 'pointer')
   return Number(id)
 }
-export const directory = (s: Store, id: number) => join(mediaDir(s), 'sets', String(id))
+export const directory = (store: Store, id: number) => join(mediaDir(store), 'sets', String(id))
 
 // Ubuntu publishes by replacing one relative symlink. Windows previews resolve an atomic text pointer.
-export function activate(s: Store, id: number) {
-  const target = directory(s, id),
-    map = manifest(s, id)
+export function activate(store: Store, id: number) {
+  const target = directory(store, id),
+    map = manifest(store, id)
   for (const file of files) {
-    const asset = s.one('SELECT * FROM assets WHERE slot=? AND id=?', file, map[file])
+    const asset = store.one<{ digest: string }>(
+      'SELECT digest FROM assets WHERE slot=? AND id=?',
+      file,
+      map[file],
+    )
     requireThat(asset, 'incomplete')
-    const src = blob(s, asset.digest),
+    const src = blob(store, asset.digest),
       out = join(target, file)
     requireThat(hash(readFileSync(src)) === asset.digest, 'corrupt')
     mkdirSync(dirname(out), { recursive: true })
@@ -105,56 +62,72 @@ export function activate(s: Store, id: number) {
     }
     requireThat(hash(readFileSync(out)) === asset.digest, 'corrupt')
   }
-  const pending = join(mediaDir(s), randomUUID())
+  const pending = join(mediaDir(store), randomUUID())
   if (process.platform === 'win32') writeFileSync(pending, String(id), { flag: 'wx' })
   else symlinkSync('sets/' + id, pending, 'dir')
-  renameSync(pending, join(mediaDir(s), 'current'))
+  renameSync(pending, join(mediaDir(store), 'current'))
 }
 
-export function reconcile(s: Store) {
-  const id = active(s),
-    old = edition(s)
+export function reconcile(store: Store) {
+  const id = active(store),
+    old = edition(store)
   if (!id && !old) return
   requireThat(id, 'lost_pointer', 503)
-  const pending = s.one('SELECT * FROM editions WHERE id=?', id)
+  const pending = store.one<{ actor: string; active: number; parent: number }>(
+    'SELECT actor,active,parent FROM editions WHERE id=?',
+    id,
+  )
   requireThat(
     pending && (id === old || (pending.active === -1 && pending.parent === (old ?? 0))),
     'mismatch',
     503,
   )
-  const map = manifest(s, id)
+  const map = manifest(store, id)
   for (const file of files) {
-    const a = s.one('SELECT digest FROM assets WHERE id=? AND slot=?', map[file], file)
-    requireThat(a && hash(readFileSync(join(directory(s, id), file))) === a.digest, 'incomplete', 503)
+    const a = store.one('SELECT digest FROM assets WHERE id=? AND slot=?', map[file], file)
+    requireThat(
+      a && hash(readFileSync(join(directory(store, id), file))) === a.digest,
+      'incomplete',
+      503,
+    )
   }
   if (id !== old)
-    s.tx(() => {
-      s.run('UPDATE editions SET active=0 WHERE active=1')
-      s.run('UPDATE editions SET active=1 WHERE id=?', id)
-      s.audit(pending.actor, 'publish', String(id))
+    store.tx(() => {
+      store.run('UPDATE editions SET active=0 WHERE active=1')
+      store.run('UPDATE editions SET active=1 WHERE id=?', id)
+      store.audit(pending.actor, 'publish', String(id))
     })
 }
-export function publish(s: Store, actor: string, input: unknown, switchTo = activate) {
-  const b = payload(input),
-    rights = str(b.rights, 240)
+export function publish(store: Store, actor: string, input: unknown, switchTo = activate) {
+  const body = payload(input)
+  const rights = str(body.rights, 240)
+  const current = edition(store)
   requireThat(
-    b.confirm === true && active(s) === edition(s) && b.version === (edition(s) ?? 0),
+    body.confirm === true && active(store) === current && body.version === (current ?? 0),
     'conflict',
     409,
   )
-  const map: Manifest = b.version ? manifest(s, b.version) : {}
-  if (b.revert) {
-    requireThat(s.one('SELECT id FROM editions WHERE id=? AND active=0', b.revert), 'unknown_version')
-    Object.assign(map, manifest(s, b.revert))
+  const map: Manifest = body.version ? manifest(store, body.version) : {}
+  if (body.revert) {
+    requireThat(
+      typeof body.revert === 'number' || typeof body.revert === 'string',
+      'unknown_version',
+    )
+    const previous = store.one<{ id: number }>(
+      'SELECT id FROM editions WHERE id=? AND active=0',
+      body.revert,
+    )
+    requireThat(previous, 'unknown_version')
+    Object.assign(map, manifest(store, previous.id))
   } else {
-    const changes = payload(b.changes)
+    const changes = payload(body.changes)
     const keys = Object.keys(changes)
     requireThat(keys.length && keys.every((k) => files.includes(k)), 'slot')
     if (keys.includes(files[1])) requireThat(keys.includes(files[0]), 'pair')
     for (const k of keys) {
       requireThat(
         typeof changes[k] === 'string' &&
-          s.one('SELECT id FROM assets WHERE slot=? AND id=?', k, changes[k]),
+          store.one('SELECT id FROM assets WHERE slot=? AND id=?', k, changes[k]),
         'slot',
       )
       map[k] = changes[k]
@@ -165,9 +138,9 @@ export function publish(s: Store, actor: string, input: unknown, switchTo = acti
     'incomplete',
   )
   const id = Number(
-    s.run(
+    store.run(
       'INSERT INTO editions(parent,manifest,actor,rights,created,active) VALUES(?,?,?,?,?,-1)',
-      b.version,
+      body.version,
       JSON.stringify(map),
       actor,
       rights,
@@ -175,26 +148,28 @@ export function publish(s: Store, actor: string, input: unknown, switchTo = acti
     ).lastInsertRowid,
   )
   try {
-    switchTo(s, id)
-    reconcile(s)
+    switchTo(store, id)
+    reconcile(store)
   } catch (e) {
-    s.audit(actor, 'switch', String(id), 'interrupted')
+    store.audit(actor, 'switch', String(id), 'interrupted')
     throw e
   }
   return { version: id }
 }
 
-export function library(s: Store, opt: Options) {
-  const version = edition(s)
-  requireThat(version && active(s) === version, 'not_seeded', 503)
+export function library(store: Store, options: Options): MediaLibrary {
+  const version = edition(store)
+  requireThat(version && active(store) === version, 'not_seeded', 503)
   return {
     slots,
     version,
-    manifest: manifest(s, version),
-    assets: s.all('SELECT * FROM assets ORDER BY created DESC'),
-    quota: opt.quota ?? 5120 * MB,
-    history: s
-      .all(
+    manifest: manifest(store, version),
+    assets: store.all<Asset>(
+      'SELECT id,slot,digest,size,width,height,duration,actor,created FROM assets ORDER BY created DESC',
+    ),
+    quota: options.quota ?? defaultQuota,
+    history: store
+      .all<StoredEdition>(
         'SELECT id,parent,actor,rights,created,manifest FROM editions WHERE active>=0 ORDER BY id DESC',
       )
       .map((e) => ({ ...e, manifest: JSON.parse(e.manifest) })),

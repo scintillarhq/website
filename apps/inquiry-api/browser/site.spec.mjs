@@ -7,9 +7,9 @@ import ffmpeg from '@ffmpeg-installer/ffmpeg'
 import ffprobe from '@ffprobe-installer/ffprobe'
 import { Store, hash } from '../dist/store.js'
 import { application } from '../dist/app.js'
-import { preview } from '../dist/server.js'
+import { preview } from '../dist/preview.js'
 import { seed } from '../dist/media.js'
-import { enroll } from '../dist/auth.js'
+import { enroll } from '../dist/accounts.js'
 import { message } from '../test/fixture.mjs'
 
 let root, db, app, otp, base
@@ -43,11 +43,10 @@ async function fill(page, contact) {
   await input(page, 'contact').fill(contact)
   await input(page, 'consent').check()
 }
-async function login(page) {
-  await page.goto(base + '/admin/')
-  await input(page, 'name').fill('manager')
-  await input(page, 'password').fill(password)
-  await input(page, 'code').fill(otp.generate())
+async function signIn(page, name, secret, factor) {
+  await input(page, 'name').fill(name)
+  await input(page, 'password').fill(secret)
+  await input(page, 'code').fill(factor.generate())
   await page.getByText('登录 →').click()
   await expect(page.getByRole('heading', { name: '业务咨询' })).toBeVisible()
 }
@@ -117,7 +116,8 @@ test('admin workflow, untrusted text, private previews, shared replacement and f
 }) => {
   if (!db.one('SELECT ref FROM inquiries'))
     await request.post(base + '/api/inquiries', { headers: { Origin: base }, data: message() })
-  await login(page)
+  await page.goto(base + '/admin/')
+  await signIn(page, 'manager', password, otp)
   const row = page.locator('.row').filter({ hasText: message().company }).first()
   await expect(row).toContainText('***')
   await page.screenshot({ path: 'release/dashboard.png' })
@@ -174,8 +174,12 @@ test('admin workflow, untrusted text, private previews, shared replacement and f
   await page.locator('input[type=file]').first().setInputFiles('../web/public/videos/hero.mp4')
   await expect(page.getByText('替换预览')).toBeVisible({ timeout: 35000 })
   await expect(page.getByText('确认发布', { exact: true })).toBeDisabled()
+  await input(page, 'rights').fill('测试审批')
+  await input(page, 'confirm').check()
   await page.locator('input[type=file]').last().setInputFiles('../web/public/images/hero-poster.jpg')
   await expect(page.getByRole('heading', { name: '配套海报' })).toBeVisible()
+  await expect(input(page, 'rights')).toHaveValue('')
+  await expect(input(page, 'confirm')).not.toBeChecked()
   await confirm('确认发布')
   await expect
     .poll(() =>
@@ -226,4 +230,117 @@ test('homepage movie and motion controls, portrait and old site fallback', async
     fallback.server.closeAllConnections()
     await fallback.close()
   }
+})
+
+test('staff retries, edit conflicts, late responses and session expiry', async ({ page, request }) => {
+  const first = randomUUID()
+  const second = randomUUID()
+  const firstFactor = await enroll(db, 'first', 'staff', first)
+  const nextFactor = await enroll(db, 'next', 'staff', second)
+  const response = await request.post(base + '/api/inquiries', {
+    headers: { Origin: base }, data: message(),
+  })
+  const { reference } = await response.json()
+  db.run("UPDATE inquiries SET owner='first' WHERE ref=?", reference)
+  const path = base + '/api/admin/inquiries/' + reference
+
+  await page.goto(base + '/admin/')
+  await signIn(page, 'first', first, firstFactor)
+  await expect(page.getByRole('button', { name: '媒体管理' })).toHaveCount(0)
+  const row = page.locator('button.row')
+  await expect(row).toContainText('***')
+  await expect(row).not.toContainText(message().contact)
+  await input(page, 'search').fill('Absent')
+  await page.getByRole('button', { name: '筛选' }).click()
+  await expect(page.locator('.empty')).toBeVisible()
+  await page.getByRole('button', { name: '重置' }).click()
+  await page.route(path, route => route.fulfill({ status: 503, body: 'private upstream error' }), { times: 1 })
+  await row.click()
+  const dialog = page.locator('dialog')
+  await expect(dialog).toContainText('请求失败')
+  await expect(dialog).not.toContainText('private upstream error')
+  await dialog.getByText('重新加载').click()
+  await expect(dialog.locator('[name=owner]')).toBeDisabled()
+  db.run("UPDATE inquiries SET version=2,status='已联系' WHERE ref=?", reference)
+  await input(page, 'note').fill('保留输入')
+  await dialog.getByText('保存跟进').click()
+  await expect(dialog).toContainText('记录已更新')
+  await expect(input(page, 'note')).toHaveValue('保留输入')
+  await dialog.getByText('重新加载').click()
+  await expect(dialog.locator('[name=status]')).toHaveValue('已联系')
+  await input(page, 'due').fill('2029-10-10T12:00')
+  await dialog.getByText('保存跟进').click()
+  await expect(dialog.locator('article')).toHaveCount(1)
+  await expect(input(page, 'due')).toHaveValue('2029-10-10T12:00')
+  expect(db.one('SELECT due FROM inquiries WHERE ref=?', reference).due).toBe(Date.parse('2029-10-10T04:00Z'))
+
+  // Keep one write outstanding while a different member signs in on the same page.
+  const delayed = Promise.withResolvers()
+  const intercepted = page.waitForRequest(path)
+  const lateResponse = page.waitForResponse(path)
+  await page.route(path, async route => {
+    await delayed.promise
+    await route.fulfill({ status: 401, json: { error: 'unauthorized' } })
+  }, { times: 1 })
+  try {
+    await dialog.getByText('保存跟进').click()
+    await intercepted
+    await dialog.getByText('关闭', { exact: true }).click()
+    await page.getByText('退出', { exact: true }).click()
+    await signIn(page, 'next', second, nextFactor)
+    await expect(page.locator('.empty')).toBeVisible()
+  } finally {
+    delayed.resolve()
+  }
+  expect((await lateResponse).status()).toBe(401)
+  const refreshed = page.waitForResponse('**/api/admin/inquiries?*')
+  await page.getByText('刷新列表').click()
+  expect((await refreshed).status()).toBe(200)
+  await expect(page.locator('.account')).toContainText('next')
+  db.run("DELETE FROM sessions WHERE user='next'")
+  await page.getByText('刷新列表').click()
+  await expect(input(page, 'password')).toBeVisible()
+  await expect(page.locator('button.row')).toHaveCount(0)
+})
+
+test('a pending logout blocks sign-in across a concurrent session expiry', async ({ page }) => {
+  const first = randomUUID()
+  const second = randomUUID()
+  const original = await enroll(db, 'leaving', 'staff', first)
+  const replacement = await enroll(db, 'arriving', 'staff', second)
+  await page.goto(base + '/admin/')
+  await signIn(page, 'leaving', first, original)
+  await expect(page.locator('.empty')).toBeVisible()
+
+  const url = base + '/api/admin/logout'
+  const logout = page.getByRole('button', { name: '退出' })
+  await page.route(url, route => route.fulfill({ status: 503, json: { error: 'unavailable' } }), { times: 1 })
+  await logout.click()
+  await expect(page.getByText('退出失败，请重试')).toBeVisible()
+  await expect(logout).toBeEnabled()
+
+  // Revoke the server session now, but deliver its cookie-clearing response later.
+  const revoked = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  await page.route(url, async route => {
+    const response = await route.fetch()
+    revoked.resolve(response.status())
+    await release.promise
+    await route.fulfill({ response })
+  }, { times: 1 })
+  const login = page.getByRole('button', { name: '登录 →' })
+  try {
+    await logout.click()
+    expect(await revoked.promise).toBe(200)
+    await expect(logout).toBeDisabled()
+    await page.getByText('刷新列表').click()
+    await expect(login).toBeDisabled()
+    await expect(page.locator('.account')).toHaveCount(0)
+  } finally {
+    release.resolve()
+  }
+  await expect(login).toBeEnabled()
+  await signIn(page, 'arriving', second, replacement)
+  await page.reload()
+  await expect(page.locator('.account')).toContainText('arriving')
 })

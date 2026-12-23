@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync, lstatSync, existsSync } from 'node:fs'
 import { join, resolve, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 export function paths(directory) {
@@ -56,7 +56,26 @@ export function inspect(name, bytes, publicOutput = false) {
     if (hits.some((value) => value !== 'sales@scintillar.cn')) throw Error('sensitive output ' + name)
   }
 }
+// tsc and esbuild can leave files behind after a rename. The receiver accepts only flat output.
+export function verifyOutput(directory, expected) {
+  if (!lstatSync(directory).isDirectory()) throw Error('invalid build directory')
+  const remaining = new Set(expected)
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (!entry.isFile() || !remaining.delete(entry.name)) {
+      throw Error('unexpected build output in ' + directory + ' (rebuild from a clean directory)')
+    }
+  }
+  if (remaining.size) throw Error('incomplete build output in ' + directory)
+}
+
 export function verify() {
+  const modules = readdirSync('src', { withFileTypes: true })
+    .filter((entry) => entry.isFile() && /^[A-Za-z0-9_-]+\.ts$/.test(entry.name))
+    .map((entry) => entry.name.replace(/\.ts$/, '.js'))
+  verifyOutput('dist', modules)
+  verifyOutput('../admin/dist', ['index.html', 'main.js', 'main.css'])
+  for (const name of modules) inspect('service/' + name, readFileSync(join('dist', name)))
+
   const root = resolve('../..')
   const list = (args) =>
     execFileSync('git', ['ls-files', '-z', ...args], { cwd: root, encoding: 'utf8' })
@@ -64,7 +83,7 @@ export function verify() {
       .filter(Boolean)
   const names = new Set([
     ...list(['--cached']),
-    ...list(['--others', '--exclude-standard', '--', 'apps/admin', 'apps/inquiry-api', 'apps/web']),
+    ...list(['--others', '--exclude-standard', '--', 'apps']),
   ])
   for (const name of names) {
     const file = resolve(root, name)

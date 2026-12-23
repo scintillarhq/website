@@ -26,8 +26,9 @@ npm run dev --prefix apps/web -- --background
 | 目录 | 主要用途 |
 | --- | --- |
 | [apps/web](apps/web/) | Astro 和 Tailwind 官网页面、组件与静态资源 |
-| [apps/admin](apps/admin/) | React 管理中心，供团队处理咨询 |
-| [apps/inquiry-api](apps/inquiry-api/) | Node.js 服务、SQLite 存储、应用测试和发布演练 |
+| [apps/admin/src](apps/admin/src/) | React 管理中心，按登录、咨询与媒体划分界面 |
+| [apps/contracts](apps/contracts/) | 管理中心和服务共用的接口类型，只参与编译 |
+| [apps/inquiry-api](apps/inquiry-api/) | Node.js 服务、SQLite 存储、应用测试和发布演练，详见[模块导航](apps/inquiry-api/README.md#模块导航) |
 | [openspec](openspec/) | 功能规格、变更计划与归档 |
 | [ops/restricted](ops/restricted/) | 受限站打包、部署与验收 |
 | [ops/local](ops/local/README.md) | 本地分支清理工具 |

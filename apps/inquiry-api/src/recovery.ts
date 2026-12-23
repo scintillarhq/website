@@ -10,7 +10,8 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { day, Fault, hash, requireThat, Store } from './store.js'
-import { activate, blob, edition, manifest, reconcile } from './library.js'
+import { blob } from './assets.js'
+import { activate, edition, manifest, reconcile } from './library.js'
 import { files } from './slots.js'
 
 type Decision = { ref: string; origin: string | null; at: number }
@@ -33,7 +34,10 @@ function remove(s: Store, d: Decision) {
 }
 export function erase(s: Store, ref: string) {
   return s.tx(() => {
-    const item = s.one('SELECT ref,origin FROM inquiries LEFT JOIN imports USING(ref) WHERE ref=?', ref)
+    const item = s.one<Pick<Decision, 'ref' | 'origin'>>(
+      'SELECT ref,origin FROM inquiries LEFT JOIN imports USING(ref) WHERE ref=?',
+      ref,
+    )
     requireThat(item && existsSync(journal(s)), 'record_or_ledger_missing')
     const d = { ref, origin: item.origin, at: Date.now() }
     // Write ahead so recovery cannot lose an acknowledged deletion.
@@ -45,7 +49,10 @@ export function erase(s: Store, ref: string) {
 }
 export function expire(s: Store, days: number, now = Date.now()) {
   requireThat(Number.isSafeInteger(days) && days > 0, 'retention')
-  const rows = s.all('SELECT ref FROM inquiries WHERE created<=?', now - days * day)
+  const rows = s.all<{ ref: string }>(
+    'SELECT ref FROM inquiries WHERE created<=?',
+    now - days * day,
+  )
   for (const row of rows) erase(s, row.ref)
   return { expired: rows.length }
 }
@@ -65,7 +72,8 @@ export function replay(s: Store) {
       remove(s, d)
       seen.add(d.ref)
     }
-    for (const d of s.all('SELECT ref FROM erased')) requireThat(seen.has(d.ref), 'stale_journal')
+    for (const d of s.all<{ ref: string }>('SELECT ref FROM erased'))
+      requireThat(seen.has(d.ref), 'stale_journal')
   })
 }
 const tables = [
@@ -88,8 +96,10 @@ function inventory(s: Store) {
   )
   const version = edition(s)
   requireThat(version, 'no_active_media')
-  const counts = Object.fromEntries(tables.map((t) => [t, s.one('SELECT count(*) n FROM ' + t)!.n]))
-  for (const row of s.all('SELECT id FROM editions WHERE active>=0')) {
+  const counts = Object.fromEntries(
+    tables.map((t) => [t, s.one<{ n: number }>('SELECT count(*) n FROM ' + t)!.n]),
+  )
+  for (const row of s.all<{ id: number }>('SELECT id FROM editions WHERE active>=0')) {
     const map = manifest(s, row.id)
     for (const slot of files)
       requireThat(
@@ -97,7 +107,9 @@ function inventory(s: Store) {
         'manifest_' + slot,
       )
   }
-  const assets = s.all('SELECT slot,digest FROM assets ORDER BY id')
+  const assets = s.all<{ slot: string; digest: string }>(
+    'SELECT slot,digest FROM assets ORDER BY id',
+  )
   return { version, counts, assets }
 }
 function copyAssets(

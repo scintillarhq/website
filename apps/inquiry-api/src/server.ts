@@ -1,73 +1,16 @@
 import { existsSync } from 'node:fs'
-import { isAbsolute, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { FastifyInstance } from 'fastify'
-import { Store, requireThat, type Options } from './store.js'
+import { Store, requireThat } from './store.js'
 import { application } from './app.js'
+import { config, dataRoot } from './config.js'
+import { preview } from './preview.js'
 import { replay } from './recovery.js'
-import { reconcile, directory, active } from './library.js'
-import { files } from './slots.js'
-import { serveFile } from './files.js'
+import { reconcile, active } from './library.js'
 
-export function config(): Options {
-  const env = process.env
-  const origin = env.SITE_ORIGIN || 'http://localhost:4175'
-  requireThat(/^https?:\/\//.test(origin), 'origin')
-  const url = new URL(origin)
-  requireThat(
-    url.origin === origin && (url.protocol === 'https:' || url.hostname === 'localhost'),
-    'origin',
-  )
-  const days = Number(env.PUBLIC_RETENTION_DAYS || 180),
-    notice = env.PUBLIC_NOTICE_VERSION || 'preview'
-  requireThat(Number.isSafeInteger(days) && days > 0, 'retention')
-  if (url.protocol === 'https:')
-    requireThat(
-      env.PUBLIC_RETENTION_DAYS &&
-        env.DATA_DIR &&
-        isAbsolute(env.DATA_DIR) &&
-        notice.trim() &&
-        notice !== 'preview',
-      'production_settings',
-    )
-  requireThat(!env.INQUIRY_WRITES || ['on', 'off'].includes(env.INQUIRY_WRITES), 'writes')
-  return {
-    paused: env.INQUIRY_WRITES === 'off',
-    origin,
-    days,
-    notice,
-    ffmpeg: env.FFMPEG || undefined,
-    ffprobe: env.FFPROBE || undefined,
-  }
-}
-
-// Only the local preview serves frontend bundles. Production uses Nginx.
-export function preview(app: FastifyInstance, s: Store, site = 'release/site') {
-  for (const file of files)
-    app.get('/media/' + file, async (_, reply) => {
-      const id = active(s)
-      requireThat(id, 'missing', 404)
-      return serveFile(reply, directory(s, id), file)
-    })
-  for (const file of ['index.html', 'main.js', 'main.css']) {
-    app.get('/admin/' + (file === 'index.html' ? '' : file), async (_, reply) =>
-      serveFile(reply, resolve('../admin/dist'), file),
-    )
-  }
-  app.get('/*', async (req, reply) => {
-    const path = (req.params as { '*': string })['*']
-    if (path.startsWith('api/') || path.startsWith('media/') || path.startsWith('admin/'))
-      return reply.code(404).send()
-    const page = path.replace(/\/$/, '')
-    const file = ['', 'inquiry', 'privacy', 'about', 'tech', 'products'].includes(page)
-      ? (page ? page + '/' : '') + 'index.html'
-      : path
-    return serveFile(reply, resolve(site), file)
-  })
-}
 export async function start() {
-  const opt = config(),
-    root = resolve(process.env.DATA_DIR || 'state')
+  const opt = config()
+  const root = dataRoot()
   requireThat(
     existsSync(join(root, 'site.sqlite')) && !existsSync(join(root, 'ISOLATED')),
     'initialize_or_verify_restore_first',

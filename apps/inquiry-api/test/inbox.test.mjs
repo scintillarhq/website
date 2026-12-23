@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { Store } from '../dist/store.js'
-import { suspend } from '../dist/auth.js'
+import { suspend } from '../dist/accounts.js'
 import { context, message } from './fixture.mjs'
 
 test('migration, rollback, restart and readiness', async (t) => {

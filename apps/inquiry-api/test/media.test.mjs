@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import { readFileSync, readdirSync } from 'node:fs'
 import sharp from 'sharp'
 import { context } from './fixture.mjs'
-import { seed } from '../dist/media.js'
+import { createUploader, seed } from '../dist/media.js'
 import { activate, active, library, publish, reconcile } from '../dist/library.js'
 import { files } from '../dist/slots.js'
-import { preview } from '../dist/server.js'
+import { preview } from '../dist/preview.js'
 
 function upload(call, slot, bytes, mime = 'image/webp', end = true) {
   return call('media?slot=' + encodeURIComponent(slot), bytes, {
@@ -15,6 +16,31 @@ function upload(call, slot, bytes, mime = 'image/webp', end = true) {
     'content-length': String(bytes.length + (end ? 0 : 10)),
   })
 }
+
+test('revocation during upload prevents persistence and releases the work directory', async (t) => {
+  const { db, opt, login } = context(t)
+  const admin = await login()
+  const member = (await admin('me')).json()
+  const uploadDraft = createUploader(db, opt)
+  const image = readFileSync('../web/public/images/assembly.webp')
+  const request = { slot: files[2], mime: 'image/webp', length: image.length }
+  async function* interrupted() {
+    yield image.subarray(0, 32)
+    assert.equal((await admin('logout', {})).statusCode, 200)
+    yield image.subarray(32)
+  }
+  const pending = uploadDraft(member, { ...request, body: Readable.from(interrupted()) })
+  await assert.rejects(uploadDraft(member, { ...request, body: Readable.from(image) }), {
+    status: 429,
+  })
+  await assert.rejects(pending, { status: 403 })
+  assert.deepEqual(readdirSync(join(db.root, 'media/work')), [])
+  assert.equal(db.one('SELECT 1 FROM assets'), undefined)
+  assert.equal(db.one("SELECT 1 FROM audit WHERE action='upload'"), undefined)
+  const other = await login('another')
+  const valid = (await other('me')).json()
+  assert.ok((await uploadDraft(valid, { ...request, body: Readable.from(image) })).id)
+})
 test('private drafts, publishing, conflict, pair, rollback, recovery, read-only public ranges', async (t) => {
   const { app, db, opt, dir, login, submit } = context(t)
   preview(app, db)
@@ -83,7 +109,9 @@ test('invalid content, limits, interruption and disk reservation', async (t) => 
   const a = await login(),
     slot = files[2],
     tiny = Buffer.from('bad')
-  const huge = await sharp({ create: { width: 5200, height: 5200, channels: 3, background: 'red' } })
+  const huge = await sharp({
+    create: { width: 5200, height: 5200, channels: 3, background: 'red' },
+  })
     .png()
     .toBuffer()
   for (const [file, bytes, mime, end] of [

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild main.tsx --bundle --minify --outfile=dist/main.js --jsx=automatic && node -e \"require('node:fs').copyFileSync('index.html','dist/index.html')\"",
+    "build": "esbuild src/main.tsx --bundle --minify --outfile=dist/main.js --jsx=automatic && node -e \"require('node:fs').copyFileSync('index.html','dist/index.html')\"",
     "check": "tsc --noEmit"
   },
   "dependencies": {
