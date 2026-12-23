@@ -1,6 +1,6 @@
 # 官网咨询服务与管理中心
 
-本目录是命令的工作目录。对应 OpenSpec 变更 `build-inquiry-management`。发布由 `launch-inquiry-on-existing-server` 单独执行。首版单机、单服务进程，使用 SQLite WAL 和本机文件系统。开发、演练都不需要云账号。
+本目录是命令的工作目录。咨询和媒体管理对应 OpenSpec 规格 `inquiry-management` 和 `site-media-management`。生产上线需单独验收。首版单机、单服务进程，使用 SQLite WAL 和本机文件系统。开发、演练都不需要云账号。
 
 ## 从空目录运行
 

@@ -102,8 +102,45 @@ The 联系我们 page (route MAY remain `/about`) SHALL present company full nam
 All inquiry actions SHALL use the on-site form with attribution in the managed site and the company mailbox in the static fallback. Previously configured external forms MUST be ignored.
 
 #### Scenario: Static fallback
-- **WHEN** a visitor selects an inquiry action on the fallback site
-- **THEN** the visitor sees a mail link for sales@scintillar.cn and no external form or enabled web submission
+- **WHEN** an operator selects the static fallback or omits the inquiry mode, even with a legacy form URL configured
+- **THEN** every inquiry action links to sales@scintillar.cn and no external form or web submission is enabled
+- **AND** the four primary pages and email links work without an application server
+
+### Requirement: Configurable inquiry entry points
+The site SHALL keep the four primary routes static and offer consistent Chinese inquiry actions from every header, the homepage hero, product overview, first application scene and contact page. All actions MUST honor the selected release mode. The footer and contact page MUST continue to expose sales@scintillar.cn.
+
+#### Scenario: On-site collection selected with a legacy URL still present
+- **WHEN** a visitor activates any inquiry action in on-site mode
+- **THEN** the site opens its own form, preserves the source page and action, and makes no external form navigation
+- **AND** a visitor coming from the inspection scene can change the suggested topic without losing the original source
+
+### Requirement: Accessible on-site inquiry experience
+The Chinese inquiry form SHALL require name, company, a valid phone or email, and explicit acceptance of the current privacy notice. Direction, industry and message MUST be optional. A linked notice MUST identify the operator, contact channel, purposes, processing practices, fields, retention period and rights request process. The site MUST NOT send inquiry text or contact details in navigation URLs.
+
+#### Scenario: Completing an inquiry with a keyboard or phone
+- **WHEN** a visitor uses the form at 360px width or by keyboard
+- **THEN** labels, errors, consent and submission controls are accessible without horizontal scrolling and consent starts unchecked
+- **AND** a successful save shows a reference and clears the form, with focus returned to the invoking control if a dialog is dismissed
+
+#### Scenario: Submission cannot be confirmed
+- **WHEN** the input is invalid, the notice has changed, the request is throttled or the service is unavailable
+- **THEN** the visitor sees a specific recovery action and the sales email, retains current input and receives no false success
+- **AND** a response timeout allows a safe retry and a changed notice requires fresh acceptance
+
+#### Scenario: Scripts fail to load
+- **WHEN** scripting is disabled
+- **THEN** the contact address and privacy notice remain reachable from the on-site inquiry destination
+
+### Requirement: Verified publication information
+Public releases SHALL show the supplied verified ICP number in the homepage footer linking to the official filing service and display the supplied public security registration link when available. Previews MUST NOT fabricate registration identifiers.
+
+#### Scenario: Checking a production release
+- **WHEN** the verified ICP identifier is missing, or the on-site release lacks its approved privacy version
+- **THEN** the production release check fails and identifies the missing setting without disclosing secrets
+
+#### Scenario: Verified information supplied
+- **WHEN** the primary or fallback site is built for production with verified registration data
+- **THEN** the displayed identifiers and official links match the supplied values without changing primary navigation
 
 ### Requirement: Chinese-only content with i18n hooks
 Visible marketing copy SHALL be Chinese for this change. The implementation MUST reserve structural hooks for future localization (for example locale-aware routing or message catalogs) but MUST NOT ship English marketing pages in this change.
