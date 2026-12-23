@@ -302,3 +302,45 @@ test('staff retries, edit conflicts, late responses and session expiry', async (
   await expect(input(page, 'password')).toBeVisible()
   await expect(page.locator('button.row')).toHaveCount(0)
 })
+
+test('a pending logout blocks sign-in across a concurrent session expiry', async ({ page }) => {
+  const first = randomUUID()
+  const second = randomUUID()
+  const original = await enroll(db, 'leaving', 'staff', first)
+  const replacement = await enroll(db, 'arriving', 'staff', second)
+  await page.goto(base + '/admin/')
+  await signIn(page, 'leaving', first, original)
+  await expect(page.locator('.empty')).toBeVisible()
+
+  const url = base + '/api/admin/logout'
+  const logout = page.getByRole('button', { name: '退出' })
+  await page.route(url, route => route.fulfill({ status: 503, json: { error: 'unavailable' } }), { times: 1 })
+  await logout.click()
+  await expect(page.getByText('退出失败，请重试')).toBeVisible()
+  await expect(logout).toBeEnabled()
+
+  // Revoke the server session now, but deliver its cookie-clearing response later.
+  const revoked = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  await page.route(url, async route => {
+    const response = await route.fetch()
+    revoked.resolve(response.status())
+    await release.promise
+    await route.fulfill({ response })
+  }, { times: 1 })
+  const login = page.getByRole('button', { name: '登录 →' })
+  try {
+    await logout.click()
+    expect(await revoked.promise).toBe(200)
+    await expect(logout).toBeDisabled()
+    await page.getByText('刷新列表').click()
+    await expect(login).toBeDisabled()
+    await expect(page.locator('.account')).toHaveCount(0)
+  } finally {
+    release.resolve()
+  }
+  await expect(login).toBeEnabled()
+  await signIn(page, 'arriving', second, replacement)
+  await page.reload()
+  await expect(page.locator('.account')).toContainText('arriving')
+})

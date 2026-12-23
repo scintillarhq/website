@@ -28,6 +28,7 @@ export function App() {
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     setError('')
     setBusy(true)
     try {
@@ -49,26 +50,38 @@ export function App() {
     [member],
   )
 
+  // A concurrent 401 can unmount Dashboard before logout clears the session cookie.
+  async function signOut() {
+    if (!api || busy) return
+    setError('')
+    setBusy(true)
+    try {
+      await api.logout()
+      history.replaceState({}, '', '/admin/')
+      setMember(undefined)
+    } catch {
+      setError('退出失败，请重试')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return api ? (
-    <Dashboard api={api} onLogout={() => setMember(undefined)} />
+    <Dashboard api={api} onLogout={signOut} busy={busy} error={error} />
   ) : (
     <Login onSubmit={signIn} busy={busy} error={error} />
   )
 }
 
-function Dashboard({ api, onLogout }: { api: AdminApi; onLogout: () => void }) {
-  const [media, setMedia] = useState(false)
-  const [error, setError] = useState('')
+type DashboardProps = {
+  api: AdminApi
+  onLogout: () => void
+  busy: boolean
+  error: string
+}
 
-  async function signOut() {
-    try {
-      await api.logout()
-      history.replaceState({}, '', '/admin/')
-      onLogout()
-    } catch {
-      setError('退出失败，请重试')
-    }
-  }
+function Dashboard({ api, onLogout, busy, error }: DashboardProps) {
+  const [media, setMedia] = useState(false)
 
   return (
     <>
@@ -86,7 +99,9 @@ function Dashboard({ api, onLogout }: { api: AdminApi; onLogout: () => void }) {
         </nav>
         <div className="account">
           {api.name}
-          <button onClick={signOut}>退出</button>
+          <button onClick={onLogout} disabled={busy}>
+            退出
+          </button>
         </div>
       </header>
       <main>
