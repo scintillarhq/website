@@ -7,6 +7,7 @@ This repository uses a **vendor-neutral** agent setup. Do not rely on Cursor-onl
 - Start each change from an up-to-date `origin/master` on a topic branch. Use `codex/<topic>` for Codex work. All changes, including docs and rollbacks, go through a PR targeting `master`. Never push to master directly or bypass its rules.
 - Include verification results and deployment impact in the PR. Keep the branch current, fix failing `Website CI` checks on that branch and avoid CI skip directives in commits and PR titles.
 - Merge only when authorized and the required check has passed. After merging, verify `Website CI` and `deliver` for the resulting master SHA in [Actions](https://github.com/scintillarhq/website/actions/workflows/restricted.yml). See the [runbook](ops/restricted/README.md).
+- Push topic branches with `git push -u origin HEAD` so they track the same branch on origin. After merge, return a clean worktree to `master` and fast-forward it. The [optional local cleanup task](ops/local/README.md) skips branches checked out in any worktree.
 
 ## Code Review Rules
 
