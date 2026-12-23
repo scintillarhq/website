@@ -1,6 +1,6 @@
 # 代码验收与上线交接
 
-本次执行范围为 build-inquiry-management。仅在 Windows 本地演练，真实环境操作归 launch-inquiry-on-existing-server。沿用已验收的四个主页面、中文导航、品牌样式与独立授权视频。
+本次执行范围为 build-inquiry-management。仅在 Windows 本地演练，生产上线需单独验收。沿用已验收的四个主页面、中文导航、品牌样式与独立授权视频。
 
 | 交付项 | 验收结果 |
 | --- | --- |
@@ -12,4 +12,6 @@
 | 边界检查 | 扫描 353 个仓库路径、95 个客户端文件和测试文本。未发现命中限制规则的交付物。未将运行库、截图、视频和打包目录纳入 Git |
 | 资源 | 最终浏览器验收中承载服务的 Node 测试进程峰值 RSS 为 284952 KiB，约 278 MiB。其他进程、生产负载和带宽另测 |
 
-[运行手册与接口契约](../../../apps/inquiry-api/README.md)及[测试与审查记录](../../../apps/inquiry-api/VERIFICATION.md)随包提供。可运行 `npm run release` 重新生成本地演练交付物，版本由实际内容决定。未接触正式飞书记录、服务器或付费资源。正式隐私文案、期限、备案信息、成员授权、机外备份和旧包复核等事项按[上线任务清单](../launch-inquiry-on-existing-server/tasks.md)办理。
+[运行手册与接口契约](../../../../apps/inquiry-api/README.md)及[测试与审查记录](../../../../apps/inquiry-api/VERIFICATION.md)随包提供。可运行 `npm run release` 重新生成本地演练交付物，版本由实际内容决定。未接触正式飞书记录、服务器或付费资源。上线前仍需核验正式隐私文案、保留期限、备案信息、成员授权、机外备份和回退包。
+
+后续[独立收件版本验收](../2026-12-20-release-standalone-inquiries/verification.md)确认站内提交只保存一条记录，静态回退使用公司邮箱，新咨询不排队外发，历史通知不补发。
