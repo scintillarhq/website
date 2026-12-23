@@ -12,8 +12,10 @@
 
 ```sh
 npm ci --prefix apps/web
-npm run dev --prefix apps/web
+npm run dev --prefix apps/web -- --background
 ```
+
+预览结束后运行 `npm run dev --prefix apps/web -- stop`。构建和测试命令见[官网开发指南](apps/web/README.md)。
 
 首屏视频单独交付。如需预览视频，将已授权的文件放在 `apps/web/public/videos/hero.mp4`。请勿提交私有媒体、客户数据、导出文件或密钥。
 
