@@ -7,4 +7,4 @@
 
 - [x] 2.1 Version the master ruleset and cross-check its branch, required check source, merge permissions and bypass list against the workflow.
 - [x] 2.2 Add Codex review guidance, PR template and operational instructions covering checks, release boundaries, rollback and ruleset inspection. Check the links and names.
-- [ ] 2.3 Verify an actual PR runs Website CI without uploading or delivering, activate the confirmed ruleset and verify effective rules and required checks before merge.
+- [x] 2.3 Verify an actual PR runs Website CI without uploading or delivering, activate the confirmed ruleset and verify effective rules and required checks before merge.
