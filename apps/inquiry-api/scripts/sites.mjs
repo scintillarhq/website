@@ -1,10 +1,21 @@
-import { execFileSync } from 'node:child_process'
-import fs from 'node:fs'
-import { dirname, relative, resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 import { slots, verifySlots } from '../dist/slots.js'
+
+const web = realpathSync('../web')
 const fixture = process.argv.includes('--test')
-function build(name, live, settings = {}) {
+const routes = [
+  ['首页', 'index', ['home']],
+  ['产品', 'products', ['overview', 'scene']],
+  ['团队', 'tech', []],
+  ['联系', 'about', ['contact']],
+  ['咨询', 'inquiry', []],
+  ['隐私', 'privacy', []],
+]
+
+function buildEnvironment(live, settings = {}) {
   const env = {
     ...process.env,
     ASTRO_TELEMETRY_DISABLED: '1',
@@ -24,72 +35,105 @@ function build(name, live, settings = {}) {
   }
   delete env.FEISHU_HOOK
   delete env.FEISHU_SIGNING_KEY
-  // Astro stages out-of-root builds under web/.astro. Failed fixtures must not share it.
-  const web = fs.realpathSync('../web')
-  const negative = name === 'invalid' ? fs.mkdtempSync(resolve(web, '.inquiry-test-')) : null
-  const outDir = negative ? relative(web, negative) : '../inquiry-api/release/' + name
+  return env
+}
+
+function runWeb(args, env, stdio = 'pipe') {
+  // Reuse npm's CLI so Astro's package layout and platform-specific shell wrappers don't matter.
+  execFileSync(process.execPath, [process.env.npm_execpath, ...args], { cwd: web, env, stdio })
+}
+
+function compile(output, env) {
+  runWeb(['run', 'build', '--', '--outDir', relative(web, output)], env)
+}
+
+function assertReleaseRejected(settings, expected) {
+  // Keep intentionally failed builds separate from both deployable outputs.
+  const scratch = mkdtempSync(resolve(web, '.inquiry-test-'))
   try {
-    execFileSync(process.execPath, ['node_modules/astro/astro.js', 'build', '--outDir', outDir], {
-      cwd: web,
-      env,
-      stdio: 'pipe',
-    })
+    const env = buildEnvironment(true, { ...settings, PUBLIC_RELEASE: 'yes' })
+    assert.throws(
+      () => compile(scratch, env),
+      (error) => expected.test(String(error.stderr) + String(error.stdout)),
+    )
   } finally {
-    if (negative && dirname(fs.realpathSync(negative)) === web) {
-      fs.rmSync(negative, { recursive: true, force: true, maxRetries: 3 })
-    }
+    if (dirname(realpathSync(scratch)) === web)
+      rmSync(scratch, { recursive: true, force: true, maxRetries: 3 })
   }
-  assert(!fs.readdirSync('release/' + name).some((file) => /^(chunks$|manifest.*\.mjs$)/.test(file)))
+}
+
+function checkActions(html, path, actions, live) {
+  const links = [...html.matchAll(/<a [^>]*?href="([^"]+)"[^>]*?data-inquiry="([^"]+)"[^>]*>/g)]
+  assert.deepEqual(
+    links.map((link) => link[2]),
+    ['header-' + path, ...actions],
+  )
+  for (const [tag, href, source] of links) {
+    assert.equal(href, live ? '/inquiry/?from=' + source : 'mailto:sales@scintillar.cn', source)
+    assert.ok(tag.includes(source.startsWith('header-') ? 'button-outline' : 'button-brand'))
+  }
+}
+
+function checkForm(html, path, live) {
+  const forms = html.match(/<form\b[^>]*>/g) ?? []
+  assert.equal(forms.length, live && path === 'inquiry' ? 1 : 0, 'unexpected forms on ' + path)
+  if (!forms.length) return
+
+  assert.match(forms[0], / method="post"/)
+  assert.match(forms[0], / action="\/api\/inquiries"/)
+  // The footer also links to the policy. Check the form itself.
+  const form = html.match(/<form\b[^>]*>([\s\S]*?)<\/form>/)?.[1] ?? ''
+  const consent = form.match(/<input\b[^>]* name="consent"[^>]*>/)?.[0] ?? ''
+  assert.match(consent, / type="checkbox"/)
+  assert.match(consent, / required\b/)
+  assert.doesNotMatch(consent, / checked\b/)
+  assert.ok(form.includes('href="/privacy/"'), 'Missing privacy policy link in the inquiry form')
+}
+
+function checkLayout(html, env) {
+  for (const title of ['首页', '智能体', '关于我们', '联系我们']) assert.ok(html.includes(title))
+  if (env.PUBLIC_ICP?.trim())
+    assert.ok(html.includes(env.PUBLIC_ICP) && html.includes('https://beian.miit.gov.cn/'))
+  else assert.ok(!html.includes('ICP备'))
+  if (env.PUBLIC_POLICE_ID?.trim())
+    assert.ok(html.includes('https://beian.mps.gov.cn/#/query/webSearch?code=' + env.PUBLIC_POLICE_ID))
+  assert.doesNotMatch(html, /feishu\.cn|forms\.example\.invalid|飞书/i)
+}
+
+function buildSite(name, live) {
+  const env = buildEnvironment(live)
+  const output = resolve('release', name)
+  compile(output, env)
+  assert(!readdirSync(output).some((file) => /^(chunks$|manifest.*\.mjs$)/.test(file)))
   const pages = {}
-  for (const [label, path, actions] of [
-    ['首页', 'index', ['home']],
-    ['产品', 'products', ['overview', 'scene']],
-    ['团队', 'tech', []],
-    ['联系', 'about', ['contact']],
-  ]) {
-    const html = (pages[label] = fs.readFileSync(
-      'release/' + name + '/' + (path === 'index' ? '' : path + '/') + 'index.html',
-      'utf8',
-    ))
-    for (const title of ['首页', '智能体', '关于我们', '联系我们']) assert.ok(html.includes(title))
-    const links = [...html.matchAll(/<a [^>]*?href="([^"]+)"[^>]*?data-inquiry="([^"]+)"/g)]
-    assert.deepEqual(
-      links.map((x) => x[2]),
-      ['header-' + path, ...actions],
-    )
-    for (const [, href, source] of links)
-      assert.ok(
-        href === (live ? '/inquiry/?from=' + source : 'mailto:sales@scintillar.cn'),
-        'unexpected action ' + source,
-      )
-    if (env.PUBLIC_ICP?.trim())
-      assert.ok(html.includes(env.PUBLIC_ICP) && html.includes('https://beian.miit.gov.cn/'))
-    else assert.ok(!html.includes('ICP备'))
-    if (env.PUBLIC_POLICE_ID?.trim())
-      assert.ok(html.includes('https://beian.mps.gov.cn/#/query/webSearch?code=' + env.PUBLIC_POLICE_ID))
-    assert.doesNotMatch(html, /feishu\.cn|forms\.example\.invalid|飞书/i)
-    assert.ok(
-      links.every((link) =>
-        html
-          .slice(link.index, html.indexOf('>', link.index))
-          .includes(link[2].startsWith('header-') ? 'button-outline' : 'button-brand'),
-      ),
-    )
+  for (const [label, path, actions] of routes) {
+    const file = join(output, path === 'index' ? '' : path, 'index.html')
+    const html = readFileSync(file, 'utf8')
+    checkLayout(html, env)
+    checkActions(html, path, actions, live)
+    checkForm(html, path, live)
+    pages[label] = html
   }
   verifySlots(pages, live)
-  console.log('Checked ' + name + ' / 4 pages / ' + slots.length + ' files')
+  console.log('Checked ' + name + ' / ' + routes.length + ' pages / ' + slots.length + ' files')
 }
+
 if (fixture) {
-  for (const extra of [
-    { PUBLIC_ICP: ' ' },
-    { PUBLIC_ICP: '测试ICP备00000000号-0', PUBLIC_APPROVED: 'no' },
+  runWeb(['test'], buildEnvironment(false), 'inherit')
+  assertReleaseRejected({ PUBLIC_ICP: ' ' }, /Missing verified PUBLIC_ICP/)
+  const notice = {
+    PUBLIC_ICP: '测试ICP备00000000号-0',
+    PUBLIC_APPROVED: 'yes',
+    PUBLIC_NOTICE_VERSION: 'synthetic-v1',
+  }
+  for (const invalid of [
+    { PUBLIC_APPROVED: 'no' },
+    { PUBLIC_NOTICE_VERSION: 'preview' },
+    { PUBLIC_RETENTION_DAYS: '' },
   ]) {
-    assert.throws(
-      () => build('invalid', true, { ...extra, PUBLIC_RELEASE: 'yes' }),
-      (e) => /Missing (verified|approved)/.test(String(e.stderr) + String(e.stdout)),
-    )
+    assertReleaseRejected({ ...notice, ...invalid }, /Missing approved notice and retention/)
   }
 }
-build('legacy', false)
-build('site', true)
-fs.writeFileSync('release/placements.json', JSON.stringify(slots, null, 2))
+buildSite('legacy', false)
+buildSite('site', true)
+writeFileSync('release/placements.json', JSON.stringify(slots, null, 2))
