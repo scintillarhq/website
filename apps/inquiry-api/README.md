@@ -2,6 +2,22 @@
 
 本目录是命令的工作目录。咨询和媒体管理对应 OpenSpec 规格 `inquiry-management` 和 `site-media-management`。生产上线需单独验收。首版单机、单服务进程，使用 SQLite WAL 和本机文件系统。开发、演练都不需要云账号。
 
+## 模块导航
+
+| 改动目标 | 入口与边界 |
+| --- | --- |
+| 进程与配置 | [server.ts](src/server.ts) 和 [ops.ts](src/ops.ts) 共用 [config.ts](src/config.ts)。只有本地预览注册 [preview.ts](src/preview.ts) |
+| 登录和权限 | [app.ts](src/app.ts) 注册错误处理、会话检查和路由。[auth.ts](src/auth.ts) 处理来源、限流、Cookie 和 CSRF，[accounts.ts](src/accounts.ts) 负责账号与会话事务 |
+| 咨询收件与导入 | [inbox.ts](src/inbox.ts) 与 [import.ts](src/import.ts) 共用 [inquiry-fields.ts](src/inquiry-fields.ts) 中的输入规则。字段顺序参与历史去重，修改前需验证旧记录重试 |
+| 咨询跟进 | [inquiry-routes.ts](src/inquiry-routes.ts) 适配 HTTP。[inquiry-list.ts](src/inquiry-list.ts) 先限定可见范围再统计和筛选。[inquiry-record.ts](src/inquiry-record.ts) 核对归属、详情字段和写入版本 |
+| 媒体 | [media-routes.ts](src/media-routes.ts) 负责 HTTP，[media.ts](src/media.ts) 管理上传临时目录和会话复核，[media-processing.ts](src/media-processing.ts) 解析与转换文件，[assets.ts](src/assets.ts) 保存私有资源，[library.ts](src/library.ts) 管理版本和发布指针 |
+| 管理中心 | [App.tsx](../admin/src/App.tsx) 管理登录、导航和会话切换。[api.ts](../admin/src/api.ts) 封装同源请求和错误提示。[inquiries](../admin/src/inquiries/) 与 [media](../admin/src/media/) 分别持有各自的表单和预览状态 |
+| 数据与恢复 | [store.ts](src/store.ts) 管理 SQLite 连接和事务，[recovery.ts](src/recovery.ts) 管理删除日志、备份与隔离恢复 |
+
+新增响应字段时，同步核对明确列出的查询字段、[共享声明](../contracts/admin.d.ts)和[接口测试](test/contracts.test.mjs)。声明只用 `import type` 引入。服务端仍须验证外部输入、权限和数据范围，后台列表只能使用脱敏摘要。不要从后台导入服务端运行代码。
+
+服务端源码采用单层目录，以匹配[受限站接收器](../../ops/restricted/receiver.py)的脚本路径约束。修改 store.ts 或 slots.ts 时，对照已接受版本检查编译产物。固定文件有差异需按[交付指南](../../ops/restricted/README.md)复核主机兼容性。
+
 ## 从空目录运行
 
 使用 .nvmrc 固定的 Node.js 22.23.5 与随附 npm，本机通过 `CHROME_HEADLESS_SHELL` 指定独立 Chrome Headless Shell。macOS 未设置时使用 `$HOME/.local/share/codex-web-tests/current/chrome-headless-shell`，缺失时先修复路径。按原项目交接方式，将已授权的首屏视频单独放入 `../web/public/videos/hero.mp4`，核对同目录树下的海报与十张图片。片源与运行数据不进 Git。不要在源码目录存放真实导出。
@@ -16,10 +32,12 @@ npm run sites
 npm run browser
 ```
 
-- `npm run build` 生成服务端 dist 和独立的 ../admin/dist。测试用随开发依赖提供的 FFmpeg 与 FFprobe和本地隔离库。浏览器测试生成 release 下的截图、进程峰值，使用临时库和合成成员。
+- `npm run build` 生成服务端 dist 和独立的 ../admin/dist。测试使用开发依赖提供的 FFmpeg、FFprobe 和本地隔离库。浏览器测试生成 release 下的截图、进程峰值，使用临时库和合成成员。
 - `npm run clean-test` 在新的系统临时目录复刻三套源码与锁文件，安装、检查、测试并销毁临时目录。需 npm 仓库可用或已有缓存。非 macOS 环境未设置独立浏览器路径时，使用 `BROWSER_CHANNEL` 指定的通道，默认是云端使用的 `chrome`。
 - `npm run sites` 构建站内预览和邮箱回退站，始终使用演练配置。单独构建默认使用邮箱。
 - 本地预览先按下方的 seed、add 初始化，然后 `npm start`，打开 http://localhost:4175/ 和 http://localhost:4175/admin/。默认 ffmpeg 与 ffprobe 须可从 PATH 运行，或将 FFMPEG 和 FFPROBE 设置为对应可执行文件的绝对路径。浏览器和服务端必须使用同一个来源。
+
+在无母片的临时检出中，安装依赖后可执行 `node ../../ops/restricted/fixture.cjs` 生成演练片。发布演练会检查服务端编译文件与源码一一对应，管理中心产物只允许 index.html、main.js 和 main.css。遇到 `unexpected build output` 时，在干净检出中重建并核实来源。保留 state、备份和单独交付的素材。
 
 ## 配置
 

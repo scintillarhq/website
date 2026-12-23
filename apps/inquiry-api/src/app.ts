@@ -1,28 +1,37 @@
 import Fastify from 'fastify'
 import cookie from '@fastify/cookie'
 
-import { mediaRoutes } from './media.js'
-import { Fault, Store, type Options } from './store.js'
+import { mediaRoutes } from './media-routes.js'
+import { Fault, type Store, type Options } from './store.js'
 import { authenticate } from './auth.js'
-import { receive } from './inbox.js'
-import { work } from './work.js'
+import { inquiryRoutes } from './inquiry-routes.js'
+
+function publicFailure(error: Error & { statusCode?: number }) {
+  if (error instanceof Fault) return { status: error.status, code: error.message }
+  const status = error.statusCode
+  if (status && status >= 400 && status < 500) return { status, code: 'invalid' }
+  return { status: 503, code: 'unavailable' }
+}
+
 export function application(store: Store, options: Options) {
-  const app = Fastify({ bodyLimit: 16384, trustProxy: 'loopback', requestTimeout: 90000, logger: false })
+  const app = Fastify({
+    bodyLimit: 16384,
+    trustProxy: 'loopback',
+    requestTimeout: 90000,
+    logger: false,
+  })
   app.register(cookie)
   app.setErrorHandler((error: Error & { statusCode?: number }, req, reply) => {
-    const status =
-      error instanceof Fault
-        ? error.status
-        : error.statusCode && error.statusCode >= 400 && error.statusCode < 500
-          ? error.statusCode
-          : 503
-    if (status === 403 || status === 429)
-      store.audit(req.member?.name || 'anonymous', 'reject', '', 'denied')
-    reply
-      .code(status)
-      .send({
-        error: error instanceof Fault ? error.message : status === 503 ? 'unavailable' : 'invalid',
-      })
+    const { status, code } = publicFailure(error)
+    if (status === 403 || status === 429) {
+      try {
+        store.audit(req.member?.name || 'anonymous', 'reject', '', 'denied')
+      } catch {
+        // Throwing from this handler would expose the storage exception via Fastify's fallback.
+        return reply.code(503).send({ error: 'unavailable' })
+      }
+    }
+    return reply.code(status).send({ error: code })
   })
   app.setNotFoundHandler((_, reply) => reply.code(404).send({ error: 'missing' }))
   authenticate(app, store, options)
@@ -31,12 +40,7 @@ export function application(store: Store, options: Options) {
     store.ready()
     return { ok: true }
   })
-  app.post('/api/inquiries', async (req) => {
-    if (options.paused) throw new Fault(503, 'paused')
-    return receive(store, options, req.body)
-  })
-  work(app, store)
-
+  inquiryRoutes(app, store, options)
   mediaRoutes(app, store, options)
   return app
 }

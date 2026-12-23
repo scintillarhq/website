@@ -6,7 +6,7 @@ import ffmpeg from '@ffmpeg-installer/ffmpeg'
 import ffprobe from '@ffprobe-installer/ffprobe'
 import { Store } from '../dist/store.js'
 import { application } from '../dist/app.js'
-import { enroll } from '../dist/auth.js'
+import { enroll } from '../dist/accounts.js'
 export function message() {
   return {
     id: randomUUID(),

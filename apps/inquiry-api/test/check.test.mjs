@@ -1,7 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { inspect } from '../scripts/check.mjs'
+import { join } from 'node:path'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { inspect, verifyOutput } from '../scripts/check.mjs'
 import { context, message } from './fixture.mjs'
+
+test('release refuses stale, incomplete or nested builds', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'scint-build-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const expected = ['app.js', 'server.js']
+  writeFileSync(join(directory, 'app.js'), '')
+  assert.throws(() => verifyOutput(directory, expected), /incomplete build/)
+  writeFileSync(join(directory, 'server.js'), '')
+  assert.doesNotThrow(() => verifyOutput(directory, expected))
+  writeFileSync(join(directory, 'retired.js'), '')
+  assert.throws(() => verifyOutput(directory, expected), /unexpected build/)
+  mkdirSync(join(directory, 'nested'))
+  assert.throws(
+    () => verifyOutput(directory, [...expected, 'retired.js', 'nested']),
+    /unexpected build/,
+  )
+})
+
 test('artifact scan rejects private material and recognizes the public mailbox', () => {
   for (const file of [
     'apps/web/public/videos/raw.mp4',
@@ -13,7 +34,9 @@ test('artifact scan rejects private material and recognizes the public mailbox',
   }
   assert.throws(() => inspect('output', Buffer.from(message().contact), true))
   assert.throws(() => inspect('output', Buffer.from('FEISHU_' + 'SIGNING_KEY=' + 'x'.repeat(32))))
-  assert.throws(() => inspect('index.html', Buffer.from('https://forms.example.invalid/unused'), true))
+  assert.throws(() =>
+    inspect('index.html', Buffer.from('https://forms.example.invalid/unused'), true),
+  )
   assert.throws(() => inspect('privacy.html', Buffer.from('飞书'), true))
   assert.doesNotThrow(() => inspect('index.html', Buffer.from('sales@scintillar.cn'), true))
 })

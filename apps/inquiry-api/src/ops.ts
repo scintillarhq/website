@@ -1,16 +1,16 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { enroll, suspend } from './auth.js'
+import { join } from 'node:path'
+import { enroll, suspend } from './accounts.js'
 import { Fault, Store, requireThat, str } from './store.js'
-import { config } from './server.js'
+import { config, dataRoot } from './config.js'
 import { seed } from './media.js'
 import { ingest } from './import.js'
 import { erase, expire, initializeJournal, restore, snapshot } from './recovery.js'
 
 async function run() {
   const [cmd, a, b, c] = process.argv.slice(2)
-  const opt = config(),
-    root = resolve(process.env.DATA_DIR || 'state')
+  const opt = config()
+  const root = dataRoot()
   if (cmd === 'restore') return restore(a, b, c, opt.days)
   requireThat(cmd === 'seed' || existsSync(join(root, 'site.sqlite')), 'initialize_first')
   const db = new Store(root, cmd === 'preview-import')

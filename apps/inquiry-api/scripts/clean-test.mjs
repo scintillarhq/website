@@ -8,8 +8,9 @@ function npm(cwd, ...args) {
   execFileSync(process.execPath, [process.env.npm_execpath, ...args], { cwd, stdio: 'inherit' })
 }
 try {
+  cpSync('../contracts', join(root, 'contracts'), { recursive: true })
   for (const [name, entries] of Object.entries({
-    admin: ['main.tsx', 'media.tsx', 'api.tsx', 'style.css', 'index.html', 'tsconfig.json'],
+    admin: ['src', 'index.html', 'tsconfig.json'],
     'inquiry-api': ['src', 'test', 'scripts', 'browser', 'playwright.config.mjs', 'tsconfig.json'],
     web: ['public', 'src', 'tsconfig.json', 'astro.config.mjs', 'tailwind.config.mjs'],
   })) {

@@ -1,7 +1,7 @@
 import { parse } from 'csv-parse/sync'
 import { randomUUID } from 'node:crypto'
 import { Store, hash, str, requireThat } from './store.js'
-import { validContact } from './inbox.js'
+import { inquiryFields } from './inquiry-fields.js'
 
 function timestamp(input: string) {
   const match = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d{1,3})?(Z|[+-]\d\d:\d\d)?$/.exec(input)
@@ -25,8 +25,9 @@ export function ingest(db: Store, table: string, csv: string, commit = false) {
   }) as string[][]
   const headers = records.shift() || []
   requireThat(
-    ['record_id', '姓名', '公司', '联系方式', '提交时间', '留言'].every((h) => headers.includes(h)) &&
-      headers.length === new Set(headers).size,
+    ['record_id', '姓名', '公司', '联系方式', '提交时间', '留言'].every((h) =>
+      headers.includes(h),
+    ) && headers.length === new Set(headers).size,
     'headers',
   )
   const batch = randomUUID()
@@ -51,20 +52,25 @@ export function ingest(db: Store, table: string, csv: string, commit = false) {
         issue('missing_id')
         continue
       }
-      let created: number, values: string[], origin: string, original: string
+      let created: number,
+        values: ReturnType<typeof inquiryFields>,
+        origin: string,
+        original: string
       try {
         original = str(get('来源'), 120, true)
         origin = hash(JSON.stringify([source, str(get('record_id'), 160)]))
         created = timestamp(get('提交时间'))
-        values = [
-          str(get('姓名'), 60),
-          str(get('公司'), 120),
-          str(get('联系方式'), 160),
-          str(get('所属行业'), 60, true),
-          str(get('咨询方向'), 60, true),
-          str(get('留言'), 2000, true),
-        ]
-        requireThat(validContact(values[2]))
+        values = inquiryFields(
+          {
+            name: get('姓名'),
+            company: get('公司'),
+            contact: get('联系方式'),
+            industry: get('所属行业'),
+            topic: get('咨询方向'),
+            message: get('留言'),
+          },
+          'import',
+        )
       } catch {
         issue('invalid')
         continue
@@ -78,8 +84,10 @@ export function ingest(db: Store, table: string, csv: string, commit = false) {
       }
       const previous =
         seen.get(origin) ||
-        db.one('SELECT fingerprint FROM imports JOIN inquiries USING(ref) WHERE origin=?', origin)
-          ?.fingerprint
+        db.one<{ fingerprint: string }>(
+          'SELECT fingerprint FROM imports JOIN inquiries USING(ref) WHERE origin=?',
+          origin,
+        )?.fingerprint
       if (previous) {
         if (previous === fingerprint) report.skipped++
         else issue('changed')
