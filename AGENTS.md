@@ -2,6 +2,18 @@
 
 This repository uses a **vendor-neutral** agent setup. Do not rely on Cursor-only paths.
 
+## Pull requests and delivery
+
+- Start each change from an up-to-date `origin/master` on a topic branch. Use `codex/<topic>` for Codex work. All changes, including docs and rollbacks, go through a PR targeting `master`. Never push to master directly or bypass its rules.
+- Include verification results and deployment impact in the PR. Keep the branch current, fix failing `Website CI` checks on that branch and avoid CI skip directives in commits and PR titles.
+- Merge only when authorized and the required check has passed. After merging, verify `Website CI` and `deliver` for the resulting master SHA in [Actions](https://github.com/scintillarhq/website/actions/workflows/restricted.yml). See the [runbook](ops/restricted/README.md).
+
+## Code Review Rules
+
+- Flag changes that expose deployment credentials to PR code, reuse PR artifacts for deployment, or let a ref other than the current master enter the restricted deployment job.
+- Flag a change to the receiver's fixed runtime, dependencies, storage or media slots without a host compatibility plan. See `FIXED` in `ops/restricted/receiver.py`.
+- Flag customer details, private media, credentials or live business data in source, build artifacts, CI logs or public test evidence.
+
 ## Where things live
 
 | Path | Purpose |
