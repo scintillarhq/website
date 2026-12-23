@@ -11,7 +11,7 @@ try {
   for (const [name, entries] of Object.entries({
     admin: ['main.tsx', 'media.tsx', 'api.tsx', 'style.css', 'index.html', 'tsconfig.json'],
     'inquiry-api': ['src', 'test', 'scripts', 'browser', 'playwright.config.mjs', 'tsconfig.json'],
-    web: ['public', 'src', 'tsconfig.json', 'astro.config.mjs', 'tailwind.config.mjs'],
+    web: ['public', 'src', 'test', 'tsconfig.json', 'astro.config.mjs', 'tailwind.config.mjs'],
   })) {
     const dest = join(root, name)
     mkdirSync(dest)
