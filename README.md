@@ -1,0 +1,42 @@
+# Scintillar 官网
+
+[![master 检查与受限站部署](https://github.com/scintillarhq/website/actions/workflows/restricted.yml/badge.svg?branch=master&event=push)](https://github.com/scintillarhq/website/actions/workflows/restricted.yml?query=branch%3Amaster+event%3Apush)
+
+本仓库包含 [Scintillar 官网](https://www.scintillar.cn)、访客咨询服务和内部管理中心。访客通过官网提交咨询，团队在管理中心跟进。
+
+[查看 PR 检查](https://github.com/scintillarhq/website/actions/workflows/restricted.yml?query=event%3Apull_request) · [部署与回退](ops/restricted/README.md) · [协作规则](AGENTS.md)
+
+## 本地预览官网
+
+使用 [CI 固定的 Node.js 版本](apps/inquiry-api/.nvmrc) 和随附的 npm。在仓库根目录运行以下命令，打开终端显示的本地地址。
+
+```sh
+npm ci --prefix apps/web
+npm run dev --prefix apps/web
+```
+
+首屏视频单独交付。如需预览视频，将已授权的文件放在 `apps/web/public/videos/hero.mp4`。请勿提交私有媒体、客户数据、导出文件或密钥。
+
+需要联调咨询表单和后台时，按[咨询服务指南](apps/inquiry-api/README.md)安装三个应用的依赖、初始化本地数据并启动同源服务。运行浏览器测试前，确认 `CHROME_HEADLESS_SHELL` 指向独立的 Chrome Headless Shell。
+
+## 代码导航
+
+| 目录 | 主要用途 |
+| --- | --- |
+| [apps/web](apps/web/) | Astro 和 Tailwind 官网页面、组件与静态资源 |
+| [apps/admin](apps/admin/) | React 管理中心，供团队处理咨询 |
+| [apps/inquiry-api](apps/inquiry-api/) | Node.js 服务、SQLite 存储、应用测试和发布演练 |
+| [openspec](openspec/) | 功能规格、变更计划与归档 |
+| [ops/restricted](ops/restricted/) | 受限站打包、部署与验收 |
+| [ops/local](ops/local/README.md) | 本地分支清理工具 |
+
+## 提交与交付
+
+所有修改（包括文档和回退）都从最新的 `origin/master` 创建主题分支。功能和缺陷修复按 [OpenSpec 流程](AGENTS.md#openspec)执行。完成本地验证后，用 `git push -u origin HEAD` 推送分支，创建或更新目标为 `master` 的 PR，并说明验证结果和部署影响。
+
+| 阶段 | 如何确认结果 |
+| --- | --- |
+| PR 创建或更新 | 在该 PR 的 **Checks** 查看最新提交的 **Website CI**。检查涵盖类型、应用测试、站点构建、浏览器测试、敏感文件扫描和打包校验。失败时修复并重新推送。此阶段跳过 **deliver**。 |
+| 获准合并且检查通过后 | 合并到 `master` 后，在 [Actions](https://github.com/scintillarhq/website/actions/workflows/restricted.yml) 找到合并后的提交 SHA。**Website CI** 和 **deliver** 均成功，才算交付到受限站。公网生产站保持不变。 |
+
+页首徽章显示 `master` 推送触发的[工作流](.github/workflows/restricted.yml)整体状态。核对某次交付时，请以对应 SHA 的任务结果为准。
