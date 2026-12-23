@@ -17,6 +17,19 @@
 3. 复核最终差异。已连接仓库时可在 PR 评论中使用 `@codex review`，也可在 [Codex 审查设置](https://chatgpt.com/settings/code-review) 为本仓库启用自动审查。[Codex 审查](https://learn.chatgpt.com/docs/third-party/github) 参考仓库中的 Code Review Rules。此功能单独授权，未设为必选检查。公开 PR 的构建无需 OpenAI API 密钥。
 4. 作者确认可以交付后正常合并。用 `gh run list --workflow restricted.yml --event push --branch master --limit 5` 找到对应的运行，再用 `gh run watch <运行编号> --exit-status` 查看结果。若检查失败，让 Codex 阅读失败步骤并在原 PR 修复，已合并的改动另开修复 PR。
 
+### 为什么这样分工
+
+| 方式 | 本仓库的选择 | 原因 |
+|---|---|---|
+| Codex 本地开发与排障 | 默认使用 | 在功能分支修改，复现问题并把修复推回原 PR。无需让 CI 拥有仓库写权限。 |
+| [Codex GitHub 审查](https://learn.chatgpt.com/docs/third-party/github) | 按需开启 | 适合关注隐私、权限边界和主机兼容性等需要判断的风险。按需审查不会让模型配额或响应时间阻塞合并。 |
+| [Codex GitHub Action](https://learn.chatgpt.com/docs/github-action) | 暂不接入 | 自定义提示、自动补丁等需要额外凭据与权限隔离。若后续引入，应独立评估 API 用量，避免向不受信任的 PR 代码提供凭据。 |
+| [GitHub 规则集](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) 与 Actions | 强制执行 | 由 GitHub 限制合并。无论作者使用哪个开发工具，都执行相同的发布验证。 |
+
+排障时可直接交给 Codex 这样的任务，替换 PR 编号即可。
+
+> 检查 PR #123 最近一次 Website CI 失败的步骤，在原分支复现并修复，补充回归测试，推送后确认检查结果。不要合并，不要输出密钥、客户数据或完整原始日志。
+
 ## 维护主分支规则
 
 [规则集配置](master-ruleset.json) 对应 [GitHub Rulesets](https://github.com/scintillarhq/website/settings/rules)。它只匹配 `refs/heads/master`，要求 PR、最新基线、指定来源的检查，禁止强推和删除，管理员同样受约束。**提交 JSON 不会更新 GitHub 设置**。审批数为零，合并权限仍取决于仓库角色。特别留意工作流和发布脚本的改动，有写入权限的作者可自行合并这些文件。
