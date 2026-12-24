@@ -4,7 +4,7 @@
 
 本仓库包含 [Scintillar 官网](https://www.scintillar.cn)、访客咨询服务和内部管理中心。访客通过官网提交咨询，团队在管理中心跟进。
 
-[查看 PR 检查](https://github.com/scintillarhq/website/actions/workflows/restricted.yml?query=event%3Apull_request) · [部署与回退](ops/restricted/README.md) · [协作规则](AGENTS.md)
+[总体设计、接口与用例时序图](docs/website-architecture.md) · [查看 PR 检查](https://github.com/scintillarhq/website/actions/workflows/restricted.yml?query=event%3Apull_request) · [部署与回退](ops/restricted/README.md) · [协作规则](AGENTS.md)
 
 ## 本地预览官网
 
