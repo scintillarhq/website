@@ -9,16 +9,16 @@ description: 搜索、比较本地设计参考并提炼 Markdown seed 简报。�
 
 ## 查找参考
 
-下面示例以本 Skill 目录为工作目录。从其他目录调用时使用脚本的实际路径；脚本会自行定位 seed 库：
+在仓库根目录运行以下命令，脚本会自行定位 seed 库。
 
 ```bash
-python3 scripts/muse_local.py list --scenario ui
-python3 scripts/muse_local.py list --scenario graphic
-python3 scripts/muse_local.py search "dense dashboard"
-python3 scripts/muse_local.py search "data visualization" --scenario information
-python3 scripts/muse_local.py search "深色仪表盘"
-python3 scripts/muse_local.py show mC1nkP2t
-python3 scripts/muse_local.py status
+node skills.mjs musepool list --scenario ui
+node skills.mjs musepool list --scenario graphic
+node skills.mjs musepool search "dense dashboard"
+node skills.mjs musepool search "data visualization" --scenario information
+node skills.mjs musepool search "深色仪表盘"
+node skills.mjs musepool show mC1nkP2t
+node skills.mjs musepool status
 ```
 
 Skill 内置一份锁定版本的 seed 快照，离线即可检索；`list`、`search` 首行注明当前来源与版本，`show` 把它写到 stderr。查找顺序为环境变量 `MUSEPOOL_SEEDS_DIR` 指向的目录、本机缓存、内置快照；正常直接运行脚本，由它按这个顺序选库。`MUSEPOOL_SEEDS_DIR` 只用于指向自定义 seed 库，不要把它设成本 Skill 的 `seeds/` 来“只用本地库”：本机缓存本来就在本地，这样设反而会跳过缓存里更新的版本，脚本会就此警告。用户想获取新 seed 时运行 `update`：它从 Muspro Seeds 的 GitHub Release 下载并校验，失败时不改动当前库。禁网环境把 Release 中的 tar.gz 与 `manifest.json` 一起下载到同一目录，再用 `update --from <tar.gz>` 安装；缺少对应 manifest 时拒绝安装。`update --rollback` 切回上一版缓存。普通检索不需要先更新。`list`、`search` 在来源行后提示「有新 seed 版本 X（当前 Y）」时，告诉用户有新版 seed，用户同意后再运行 `update`；不要自行更新。

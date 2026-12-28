@@ -1,0 +1,7 @@
+*.sh text eol=lf
+*.cmd text eol=crlf
+.agents/skills/**/*.mjs text eol=lf
+.agents/skills/**/*.py text eol=lf
+.agents/skills/**/*.zip binary
+.tools/*.py text eol=lf
+.tools/*.mjs text eol=lf

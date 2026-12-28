@@ -81,3 +81,14 @@ openspec init --tools agents --force
 ```
 
 Do not pass `cursor` to `--tools` for this repo.
+
+## Portable skill commands
+
+Run commands from the checkout root with Node.js 22.13+ (including npm) and Python 3.11+ on PATH. Windows also supports the Python launcher or a uv-managed Python 3.13. Initial setup needs npm registry, GitHub and Playwright download access.
+
+- `node skills.mjs setup` prepares the pinned local CLIs, Autoreview and Impeccable, checks discovery, then installs Chromium. `node skills.mjs doctor` skips the browser download. Individual commands prepare missing tools on demand.
+- In all OpenSpec examples replace the initial `openspec` with `node skills.mjs openspec`, retaining all arguments. Use native file operations for shell examples such as mkdir and mv. The CLI reads the local openspec directory.
+- Use `node skills.mjs playwright-cli open about:blank --browser=chromium` after setup. On a minimal Linux machine install the Playwright system libraries first (`node skills.mjs browsers install-deps chromium`, may require an administrator).
+- Run `node skills.mjs musepool status`, `node skills.mjs autoreview --version` or `node skills.mjs impeccable --version`. Actual external review providers require their own configured accounts. Content Creation is a text-only guide.
+- Use `node skills.mjs webapp-building "Demo" --dir app` then `node skills.mjs backend-building "Demo" --dir app`. Use a new directory for the frontend. Add `--skip-install` to both commands for offline scaffolding, then run npm install inside the project. Supply authorized local settings from .env.example before running services. The older Bash scripts are for their original hosted Portal environment only.
+- Run `node .tools/test.mjs` for the offline smoke tests. The portable skills workflow runs on Windows, Ubuntu and macOS. Generated dependencies, native binaries and downloaded references stay outside Git.
