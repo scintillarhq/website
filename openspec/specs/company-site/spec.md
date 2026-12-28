@@ -209,3 +209,11 @@ The company website SHALL use 粤ICP备2026217751号-1 as the verified default w
 
 - **WHEN** PUBLIC_ICP is explicitly blank
 - **THEN** previews may omit the link and a public release fails the existing validation
+
+### Requirement: Light-dominant page atmosphere
+The four primary pages SHALL use light surfaces and dark text for their main editorial sections. Cinematic media, mastheads and the footer MAY use dark backgrounds for contrast.
+
+#### Scenario: Moving beyond the hero
+- **WHEN** a visitor scrolls into the main content or opens an inner page
+- **THEN** white or pale sections with dark text break up the dark media surfaces
+- **AND** the scrolled navigation uses a light background and dark text
