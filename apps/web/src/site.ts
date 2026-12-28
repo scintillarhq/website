@@ -1,7 +1,7 @@
 const env = import.meta.env
 export const onsite = env.PUBLIC_INQUIRY_MODE === 'onsite'
 export const media = (path: string) => (onsite ? '/media' + path : path)
-export const icp = env.PUBLIC_ICP?.trim()
+export const icp = env.PUBLIC_ICP?.trim() ?? '粤ICP备2026217751号-1'
 export const police = env.PUBLIC_POLICE_ID?.trim()
 export const notice = env.PUBLIC_NOTICE_VERSION?.trim() || 'preview'
 export const retention = Number(env.PUBLIC_RETENTION_DAYS || 180)

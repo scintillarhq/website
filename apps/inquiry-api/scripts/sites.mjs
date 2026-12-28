@@ -27,7 +27,7 @@ function buildEnvironment(live, settings = {}) {
           PUBLIC_APPROVED: 'no',
           PUBLIC_NOTICE_VERSION: 'preview',
           PUBLIC_RETENTION_DAYS: '180',
-          PUBLIC_ICP: ' ',
+          PUBLIC_ICP: undefined,
           PUBLIC_POLICE_ID: ' ',
         }
       : {}),
@@ -92,11 +92,13 @@ function checkForm(html, path, live) {
 
 function checkLayout(html, env) {
   for (const title of ['首页', '智能体', '关于我们', '联系我们']) assert.ok(html.includes(title))
-  if (env.PUBLIC_ICP?.trim())
-    assert.ok(html.includes(env.PUBLIC_ICP) && html.includes('https://beian.miit.gov.cn/'))
-  else assert.ok(!html.includes('ICP备'))
+  const footer = html.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1] ?? ''
+  const icp = env.PUBLIC_ICP?.trim() ?? '粤ICP备2026217751号-1'
+  const links = [...footer.matchAll(/<a\b[^>]*href="https:\/\/beian\.miit\.gov\.cn\/"[^>]*>([^<]*)<\/a>/g)]
+  assert.deepEqual(links.map((link) => link[1]), icp ? [icp] : [])
   if (env.PUBLIC_POLICE_ID?.trim())
     assert.ok(html.includes('https://beian.mps.gov.cn/#/query/webSearch?code=' + env.PUBLIC_POLICE_ID))
+  else assert.doesNotMatch(footer, /beian\.mps\.gov\.cn|公网安备/)
   assert.doesNotMatch(html, /feishu\.cn|forms\.example\.invalid|飞书/i)
 }
 
