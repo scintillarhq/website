@@ -1,0 +1,48 @@
+---
+import { nav } from '../content/zh';
+
+interface Props {
+  mobile?: boolean;
+}
+
+const { mobile = false } = Astro.props;
+const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
+---
+
+<nav aria-label={mobile ? '移动导航' : '主导航'} class:list={{ mobile }}>
+  {nav.map(({ href, label }) => (
+    <a href={href} aria-current={href === pathname ? 'page' : undefined}>{label}</a>
+  ))}
+</nav>
+
+<style>
+  nav {
+    display: flex;
+    height: 100%;
+    gap: clamp(32px, 3.6vw, 72px);
+  }
+  a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    font-weight: 500;
+    font-size: .97rem;
+    letter-spacing: .035em;
+  }
+  a::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 3px;
+    background: var(--brand);
+    transform: scaleX(0);
+    transition: transform .22s;
+  }
+  a:hover::after, a[aria-current]::after { transform: scaleX(1); }
+  @media (max-width: 900px) {
+    nav { display: none; }
+    nav.mobile { display: block; height: auto; }
+    a { min-height: 56px; border-top: 1px solid var(--line); }
+    a::after { width: 24px; }
+  }
+</style>

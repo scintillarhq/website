@@ -11,6 +11,7 @@ import { preview } from '../dist/preview.js'
 import { seed } from '../dist/media.js'
 import { enroll } from '../dist/accounts.js'
 import { message } from '../test/fixture.mjs'
+import { checkCustomerLogin } from './navigation.mjs'
 
 let root, db, app, otp, base
 const opt = { notice: 'preview', days: 180, ffmpeg: ffmpeg.path, ffprobe: ffprobe.path, reserve: 1 }
@@ -36,6 +37,19 @@ test.afterAll(async () => {
   if (root) rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   writeFileSync('release/rss.json', JSON.stringify({ workerPeakKiB: process.resourceUsage().maxRSS }))
 })
+
+for (const scripts of [true, false]) {
+  const mode = scripts ? 'on' : 'off'
+  test(`customer login and navigation with scripts ${mode}`, async ({ browser }) => {
+    const [server, origin] = await serve('portal-preview')
+    try {
+      await checkCustomerLogin(browser, origin, scripts)
+    } finally {
+      await server.close()
+    }
+  })
+}
+
 const input = (page, name) => page.locator('[name="' + name + '"]')
 async function fill(page, contact) {
   const sample = message()

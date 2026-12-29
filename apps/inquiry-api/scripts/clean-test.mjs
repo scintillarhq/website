@@ -2,15 +2,16 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, cpSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-// Run via npm to reuse its CLI path without a platform-specific shell.
+import { runNpm } from './npm.mjs'
+
 const root = mkdtempSync(join(tmpdir(), 'scint-clean-'))
 function npm(cwd, ...args) {
-  execFileSync(process.execPath, [process.env.npm_execpath, ...args], { cwd, stdio: 'inherit' })
+  runNpm(args, { cwd, stdio: 'inherit' })
 }
 try {
   cpSync('../contracts', join(root, 'contracts'), { recursive: true })
   for (const [name, entries] of Object.entries({
-    admin: ['src', 'index.html', 'tsconfig.json'],
+    admin: ['src', 'test', 'index.html', 'tsconfig.json'],
     'inquiry-api': ['src', 'test', 'scripts', 'browser', 'playwright.config.mjs', 'tsconfig.json'],
     web: ['public', 'src', 'test', 'tsconfig.json', 'astro.config.mjs', 'tailwind.config.mjs'],
   })) {

@@ -56,6 +56,7 @@ The 智能体 page (route MAY remain `/products`) SHALL present the product name
 #### Scenario: Sales-only metrics stay off the site
 - **WHEN** a visitor reads the 手机中框 scene content
 - **THEN** the page does not show recall 95%, accuracy 90%, ~300ms latency, or “≥3× speedup” style figures
+
 ### Requirement: Core technology page with team credibility
 The 关于我们 page (route MAY remain `/tech`) SHALL explain capability points that support industrial AI agents for industrial QC (感知、判断、产线协同 / engineering deliverability) and SHALL present the four founders with locked roles: 谢思阳 = 创始人; 刘梦宇 = 联合创始人 · 首席科学家; 陈润 = 联合创始人; 谢海军 = 联合创始人 · 首席架构师. The 核心团队 section MUST use the supplied portraits in their original colors and give every member one short biography paragraph. The page title / nav label MUST be **关于我们** (not 核心能力). Presentation SHALL use a polished equal-weight visual grid with entrance motion consistent with site cinematics. Team copy MUST NOT use the word 股东. For Liu Mengyu / 刘梦宇, public YOLO wording SHALL use **YOLO26 论文共同作者** and MUST NOT claim YOLO27. Huawei landing claims MAY include user-confirmed wafer/Ascend, campus face recognition at million-user scale, and CBG cracked-screen detection at million-device after-sales automation, with algorithm emphasis on 刘梦宇 and architecture/HA/concurrency emphasis on 谢思阳 and 陈润. Capability copy MUST NOT center the retired QC-cost value line as the page thesis.
 
@@ -209,3 +210,27 @@ The company website SHALL use 粤ICP备2026217751号-1 as the verified default w
 
 - **WHEN** PUBLIC_ICP is explicitly blank
 - **THEN** previews may omit the link and a public release fails the existing validation
+
+### Requirement: 可配置的客户服务中心入口
+
+官网 SHALL 仅在构建时显式配置有效的客户服务中心源后展示“客户登录”链接。链接直达该源根路径，独立于原有四个主导航和业务咨询，不附带网站 URL、查询参数或身份信息。
+
+#### Scenario: 默认构建
+- **WHEN** 未配置客户服务中心源或仅配置空白
+- **THEN** 六个页面都不显示登录链接，原有导航、站内表单和邮箱回退行为不变
+
+#### Scenario: 访问已配置的服务中心
+- **WHEN** 使用 HTTPS 源构建，或在非发布预览中使用明确的本机回环 HTTP 源
+- **THEN** 桌面和窄屏用户均可通过键盘或点击进入业务登录首页，禁用脚本也能使用
+
+#### Scenario: 拒绝无效配置
+- **WHEN** 配置包含凭据、非根路径、查询、片段、不支持的协议或非回环 HTTP 地址，或在发布模式使用 HTTP
+- **THEN** 构建失败并指明配置项，不在错误信息中回显配置值
+
+### Requirement: 可重复的站点构建验收
+
+站点本地验收 SHALL 使用当前 Node 和 npm 工具链调用子项目脚本。嵌套命令应保留用户工具查找顺序，并避免在 Windows 下重复叠加同一组项目命令目录。
+
+#### Scenario: 从深目录运行发布演练
+- **WHEN** 在已按锁文件安装依赖、工具路径可正常使用的 Windows 工作区启动演练
+- **THEN** 子命令可使用项目内安装的工具，运行类型、单测、双站、浏览器与制品检查，任一失败须停止打包

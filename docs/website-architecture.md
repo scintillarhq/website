@@ -40,7 +40,7 @@ flowchart TB
 | 模块 | 职责 |
 | --- | --- |
 | [apps/web](../apps/web/src/) | Astro 7、Tailwind 3，页面读取[中文内容](../apps/web/src/content/zh.ts)和[构建配置](../apps/web/src/site.ts)。修改文案或页面结构需要重新构建 |
-| [apps/admin](../apps/admin/src/App.tsx) | React 19、esbuild。登录、咨询和媒体共用[请求封装](../apps/admin/src/api.ts)，输出 `index.html`、`main.js` 和 `main.css` |
+| [apps/admin](../apps/admin/README.md) | React 19、esbuild。[请求入口](../apps/admin/src/api.ts)按会话组装咨询与媒体操作，共用[传输和错误处理](../apps/admin/src/http.ts)。输出 `index.html`、`main.js` 和 `main.css` |
 | [apps/contracts](../apps/contracts/admin.d.ts) | 管理端与服务共用的 TypeScript 类型，只参与编译。服务在运行时校验输入和权限，显式选择返回字段，由契约测试核对字段集合 |
 | [apps/inquiry-api](../apps/inquiry-api/src/app.ts) | Node.js 22、Fastify 5。注册会话、咨询、媒体和就绪路由，和[运维 CLI](../apps/inquiry-api/src/ops.ts)共用数据层 |
 
@@ -51,6 +51,8 @@ flowchart TB
 - **独立部署方案**由 Nginx 提供静态页、受限的管理端和白名单内的活动媒体，只将 `/api/` 反向代理给服务。`/ready` 只供回环地址检查，禁止对外转发。
 
 ## 官网浏览
+
+[构建入口](../apps/web/src/site.ts)把所需的公开字段交给[配置解析器](../apps/web/src/config/public-site.ts)。桌面和手机共用[四个主导航项](../apps/web/src/components/HeaderNavigation.astro)。可选的[客户登录](../apps/web/src/components/CustomerLogin.astro)直接指向 IAM 业务根地址，禁用脚本时仍可使用。链接采用 `no-referrer`，不传递当前页面位置。官网不接收客户登录凭据。管理中心和咨询服务的认证边界保持独立。
 
 | 路由 | 内容与交互 | 咨询入口或来源 |
 | --- | --- | --- |
@@ -472,6 +474,8 @@ sequenceDiagram
 ## 构建与交付
 
 [站点构建](../apps/inquiry-api/scripts/sites.mjs)分别生成 `site` 和 `legacy`，检查每版的六页、咨询链接、表单和媒体引用。演练使用 `preview` 告知和 180 天保留期。正式站内版要求核准的备案信息、告知版本和保留天数，前后端配置需一致。`PUBLIC_` 开头的配置应视作公开信息。
+
+演练显式清空两个交付目录的客户登录配置，并独立构建 `portal-preview`。[导航测试](../apps/inquiry-api/browser/navigation.mjs)覆盖桌面、900 像素菜单切换、窄屏、短屏、键盘和无脚本跳转。测试地址和预览目录不进入交付包。启用正式入口时按[客户登录说明](../apps/web/README.md#客户登录与本机联调)配置 HTTPS 源再构建。
 
 | 产物 | 内容和用途 |
 | --- | --- |
