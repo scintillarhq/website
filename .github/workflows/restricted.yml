@@ -45,8 +45,8 @@ jobs:
         run: |
           node ../../ops/restricted/fixture.cjs
           npm run release
-          tail -n 10 release/results.txt
-          tail -n 6 release/browser.txt
+          test -s ../../docs/reports/tests/inquiry-api/results.txt
+          test -s ../../docs/reports/tests/inquiry-api/browser.txt
       - name: Check the receiver and package website files
         id: bundle
         run: |

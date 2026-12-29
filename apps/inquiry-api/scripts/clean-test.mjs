@@ -3,11 +3,13 @@ import { mkdtempSync, cpSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 // Run via npm to reuse its CLI path without a platform-specific shell.
-const root = mkdtempSync(join(tmpdir(), 'scint-clean-'))
+const sandbox = mkdtempSync(join(tmpdir(), 'scint-clean-'))
+const root = join(sandbox, 'apps')
 function npm(cwd, ...args) {
   execFileSync(process.execPath, [process.env.npm_execpath, ...args], { cwd, stdio: 'inherit' })
 }
 try {
+  mkdirSync(root)
   cpSync('../contracts', join(root, 'contracts'), { recursive: true })
   for (const [name, entries] of Object.entries({
     admin: ['src', 'index.html', 'tsconfig.json'],
@@ -35,5 +37,5 @@ try {
   execFileSync(process.execPath, ['scripts/sites.mjs', '--test'], { cwd: api, stdio: 'inherit' })
   npm(api, 'run', 'browser')
 } finally {
-  rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+  rmSync(sandbox, { recursive: true, force: true, maxRetries: 5 })
 }

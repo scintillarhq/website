@@ -4,17 +4,18 @@ import { join, relative, dirname } from 'node:path'
 import { hash } from '../dist/store.js'
 import { slots, files } from '../dist/slots.js'
 import { paths, verify } from './check.mjs'
+import { reports } from './reports.mjs'
 const prod = process.argv.includes('--production')
 const engine = readFileSync('.nvmrc', 'utf8').trim()
 if (process.versions.node !== engine) throw Error('Use Node ' + engine)
 const target = 'release'
-mkdirSync(target, { recursive: true })
+mkdirSync(reports.tests, { recursive: true })
 function run(args, report) {
   const options = { windowsHide: true, stdio: report ? 'pipe' : 'inherit', encoding: 'utf8' }
   try {
     const output = execFileSync(process.execPath, args, options)
     if (report) {
-      writeFileSync(join(target, report), output)
+      writeFileSync(join(reports.tests, report), output)
       console.log('Passed ' + report)
     }
   } catch {

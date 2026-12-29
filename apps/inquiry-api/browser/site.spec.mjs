@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import ffmpeg from '@ffmpeg-installer/ffmpeg'
@@ -10,6 +10,7 @@ import { Store, hash } from '../dist/store.js'
 import { application } from '../dist/app.js'
 import { preview } from '../dist/preview.js'
 import { seed } from '../dist/media.js'
+import { reports } from '../scripts/reports.mjs'
 import { fakeIAM } from '../test/iam.mjs'
 import { rememberOwner } from '../dist/accounts.js'
 import { message } from '../test/fixture.mjs'
@@ -42,6 +43,8 @@ async function serve(site = 'site') {
   return [server, options.origin]
 }
 test.beforeAll(async () => {
+  mkdirSync(reports.screenshots, { recursive: true })
+  mkdirSync(reports.benchmarks, { recursive: true })
   root = mkdtempSync(join(tmpdir(), 'scint-browser-'))
   db = new Store(root)
   await seed(db, '../web/public', opt, '测试素材')
@@ -59,7 +62,7 @@ test.afterAll(async () => {
   db?.close()
   if (root) rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   writeFileSync(
-    'release/rss.json',
+    join(reports.benchmarks, 'rss.json'),
     JSON.stringify({ workerPeakKiB: process.resourceUsage().maxRSS }),
   )
 })
@@ -94,10 +97,10 @@ test('desktop and 360px, version rejection, invalid input, lost response and key
   await expect(input(page, 'topic')).toHaveValue('手机中框外观缺陷检测')
   await expect(input(page, 'consent')).not.toBeChecked()
   await viewport(page)
-  await page.screenshot({ path: 'release/form.png', fullPage: true })
+  await page.screenshot({ path: join(reports.screenshots, 'form.png'), fullPage: true })
   await page.setViewportSize({ width: 360, height: 800 })
   await viewport(page)
-  await page.screenshot({ path: 'release/narrow.png', fullPage: true })
+  await page.screenshot({ path: join(reports.screenshots, 'narrow.png'), fullPage: true })
   await input(page, 'name').focus()
   await page.keyboard.press('Tab')
   await expect(input(page, 'company')).toBeFocused()
@@ -149,7 +152,7 @@ test('admin workflow, untrusted text, private previews, shared replacement and f
   await signIn(page, manager)
   const row = page.locator('.row').filter({ hasText: message().company }).first()
   await expect(row).toContainText('***')
-  await page.screenshot({ path: 'release/dashboard.png' })
+  await page.screenshot({ path: join(reports.screenshots, 'dashboard.png') })
   await row.click()
   const detail = page.locator('dialog')
   await expect(detail).toContainText('自动通知未启用')
@@ -177,7 +180,7 @@ test('admin workflow, untrusted text, private previews, shared replacement and f
   await page.getByText('手机', { exact: true }).click()
   await expect(page.locator('.frame img').last()).toBeVisible()
   await page.getByText('桌面', { exact: true }).click()
-  await page.screenshot({ path: 'release/media.png', fullPage: true })
+  await page.screenshot({ path: join(reports.screenshots, 'media.png'), fullPage: true })
   expect(hash(await (await request.get(url)).body())).toBe(original)
   async function confirm(text) {
     await input(page, 'rights').fill('测试审批')

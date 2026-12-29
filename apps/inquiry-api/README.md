@@ -32,12 +32,26 @@ npm run sites
 npm run browser
 ```
 
-- `npm run build` 生成服务端 dist 和独立的 ../admin/dist。测试使用开发依赖提供的 FFmpeg、FFprobe 和本地隔离库。浏览器测试生成 release 下的截图、进程峰值，使用临时库和合成成员。
+- `npm run build` 生成服务端 dist 和独立的 ../admin/dist。测试使用开发依赖提供的 FFmpeg、FFprobe 和本地隔离库。浏览器测试使用临时库和合成成员。
 - `npm run clean-test` 在新的系统临时目录复刻三套源码与锁文件，安装、检查、测试并销毁临时目录。需 npm 仓库可用或已有缓存。非 macOS 环境未设置独立浏览器路径时，使用 `BROWSER_CHANNEL` 指定的通道，默认是云端使用的 `chrome`。
 - `npm run sites` 构建站内预览和邮箱回退站，始终使用演练配置。单独构建默认使用邮箱。
 - 本地预览先按下方的 seed 初始化，并配置 IAM，然后 `npm start`，打开 http://localhost:4175/ 和 http://localhost:4175/admin/。默认 ffmpeg 与 ffprobe 须可从 PATH 运行，或将 FFMPEG 和 FFPROBE 设置为对应可执行文件的绝对路径。浏览器和服务端必须使用同一个来源。
 
 在无母片的临时检出中，安装依赖后可执行 `node ../../ops/restricted/fixture.cjs` 生成演练片。发布演练会检查服务端编译文件与源码一一对应，管理中心产物只允许 index.html、main.js 和 main.css。遇到 `unexpected build output` 时，在干净检出中重建并核实来源。保留 state、备份和单独交付的素材。
+
+## 本地测试报告
+
+准备好依赖和演练素材后，运行 `npm run release` 生成整套本地验收材料。下表路径相对于仓库根目录的 `docs/reports/`。没有运行对应任务时，无需预先创建目录或空文件。
+
+| 路径 | 生成方式和内容 |
+| --- | --- |
+| `tests/inquiry-api/results.txt`、`tests/inquiry-api/browser.txt` | 发布演练保存的服务与浏览器测试文本。扫描时若另有 `tests/inquiry-api/clean.txt` 也会检查 |
+| `tests/inquiry-api/playwright/` | 浏览器测试运行目录，Playwright 在下一次启动时清理 |
+| `screenshots/inquiry-api/` | 浏览器用例生成表单、窄屏、管理中心和媒体截图 |
+| `benchmarks/inquiry-api/rss.json` | 浏览器测试进程峰值 RSS，单位 KiB。口径见[离线验收记录](VERIFICATION.md) |
+| `coverage/inquiry-api/` | 按需保存覆盖率原件，常规演练不生成 |
+
+单独运行 `npm run browser` 也会更新截图、运行目录和峰值。再次运行会覆盖同名结果，需保留的历史原件请在相应分类下另存。干净演练的原件随临时副本一起清理。静态预览、媒体位置清单、版本摘要与交付包仍保留在 `release/`。
 
 ## 配置
 
