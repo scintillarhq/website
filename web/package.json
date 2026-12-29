@@ -1,0 +1,11 @@
+{
+  "name": "scintillar-web-deprecated",
+  "private": true,
+  "version": "0.0.0",
+  "description": "DEPRECATED: use apps/web instead",
+  "scripts": {
+    "dev": "node -e \"console.error('DEPRECATED: use apps/web (Astro site).'); process.exit(1)\"",
+    "build": "node -e \"console.error('DEPRECATED: use apps/web (Astro site).'); process.exit(1)\"",
+    "preview": "node -e \"console.error('DEPRECATED: use apps/web (Astro site).'); process.exit(1)\""
+  }
+}

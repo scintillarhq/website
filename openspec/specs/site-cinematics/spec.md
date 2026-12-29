@@ -7,6 +7,10 @@ Defines cinematic media and motion behavior for the Scintillar marketing site re
 ### Requirement: Full-bleed hero video
 The homepage SHALL open with the full-bleed industrial inspection film as scene 01, legible brand positioning and inquiry actions. Visitors SHALL be able to move between scenes including an edge-to-edge, muted, looping industrial film with a matching poster. The opening scene MUST remain stable until the visitor selects another scene. The film MUST have a pause control when playing and a static fallback if playback is unavailable. Non-essential motion MUST respect reduced-motion preferences.
 
+#### Scenario: Hero media stays bright enough
+- **WHEN** the film or its poster fills the viewport
+- **THEN** the industrial subject remains clearly visible through the overlay and the overlaid brand and positioning remain legible
+
 #### Scenario: Initial composition
 - **WHEN** a visitor opens the homepage on desktop or mobile
 - **THEN** an industrial subject, brand, positioning and actions appear without requiring video playback

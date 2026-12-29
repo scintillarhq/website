@@ -4,21 +4,40 @@ schema: spec-driven
 # Full company website brief (facts / speculation / TBD) lives in the linked file.
 # Do not invent customers, metrics, credentials, or advantages beyond that brief.
 context: |
-  Domain: Scintillar (深圳星提莱尔科技有限公司) company website — machine-vision industrial QC.
-  Canonical background brief (no code): openspec/context/company-website-brief.md (v1.2)
+  Domain: Scintillar (深圳星提莱尔科技有限公司) company website — industrial AI agents
+    (first product: industrial QC agent / 工业质检智能体).
+  Canonical background brief (no code): openspec/context/company-website-brief.md (v1.8)
+  Team bios (education / career / Huawei projects): openspec/context/team-background.md (v1.3)
+  Team portraits: openspec/context/assets/team/
+    xie-siyang.jpg (谢思阳), liu-mengyu.jpg (刘梦宇), chen-run.jpg (陈润), xie-haijun.jpg (谢海军)
+  Huawei project claims (user-confirmed, may use publicly): wafer defect QC landed on Ascend process;
+    campus face recognition at million-user scale globally; CBG cracked-screen detection for
+    million-device after-sales automation. Division: 刘梦宇=algorithms; 谢思阳 & 陈润=architecture /
+    HA / high concurrency. Prefer wafer/Ascend for industrial-QC-agent narrative; face/CBG as scale proof.
   Hard rules from the brief:
-    - Brand-first single-page site; Chinese content only for now; reserve i18n hooks.
-    - Do not fabricate customers, case results, metrics, certifications, or unstated job titles.
-    - Positioning line (locked): 让工业质检定制，不再高成本、高门槛。
-    - Hero = value + problem + scene; put people/credentials in a Team section (not hero halo dump).
-    - Team (user-stated): 刘梦宇 (Chief AI Scientist; YOLO26 paper co-author arXiv:2606.03748);
-      谢思阳 & 陈润 (both formerly 华为 AI 使能部, multi-year frontline — no invented ranks).
-    - YOLO claim must stay “共同作者”, never “YOLO 原作者” / sole inventor.
-    - Public case wording: 手机中框外观缺陷检测 (in progress; no performance numbers).
+    - Brand-first multi-page Chinese marketing site; reserve i18n hooks; no English locale yet.
+    - Do not fabricate customers, case results, metrics, certifications, rankings, or unstated job titles.
+    - Positioning line (locked): 全球领先的工业 AI 智能体公司
+      Nature: user-approved strategic public identity claim — NOT third-party ranking/certification.
+      Do not invent awards, market-share figures, or ranking chrome to “prove” 全球领先.
+    - Retired (must not reuse as primary positioning): 让工业质检定制，不再高成本、高门槛。
+    - Product name (locked): 工业质检智能体; first scene: 手机中框外观缺陷检测
+      (qualitative advantages OK on site; sales metrics off-site).
+    - Nav labels (locked): 首页 / 智能体 / 核心能力 / 关于我们
+      (routes may remain /, /products, /tech, /about).
+    - Hero = brand + positioning + capability support (感知/判断/产线协同); put people/credentials
+      in Team section (not hero halo dump).
+    - Team roles (locked): 谢思阳 = 创始人; 刘梦宇 = 联合创始人 · 首席科学家; 陈润 = 联合创始人;
+      谢海军 = 联合创始人 · 首席架构师.
+      Do not write 股东. Bios: see team-background.md.
+      Website YOLO default remains YOLO26 paper co-author (arXiv:2606.03748);
+      do not publish “原作者” / YOLO27 claims until explicitly unlocked.
+    - YOLO claim must stay “共同作者”, never “YOLO 原作者” / sole inventor, unless
+      team-background.md §4 L2 is explicitly approved for public copy.
+    - Public case wording: 手机中框外观缺陷检测 (in progress; no performance numbers on site).
     - Contact: sales@scintillar.cn; WeCom QR deferred (“以后再说”) — do not fake a QR.
-    - Shareholder wording for 刘梦宇: verify business registry before publishing.
-  Out of scope until a dedicated change says otherwise: implementing site code, visual design systems,
-  English locale content, multi-page product IA, fabricated social proof, WeCom QR.
+  Out of scope until a dedicated change says otherwise: English locale content,
+    fabricated social proof / ranking chrome, WeCom QR, unrelated tooling changes.
 
 # Per-artifact rules (optional)
 # rules:

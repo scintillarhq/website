@@ -1,0 +1,8 @@
+{
+  "name": "website-skill-tools",
+  "private": true,
+  "dependencies": {
+    "@fission-ai/openspec": "1.10.0",
+    "@playwright/cli": "0.1.23"
+  }
+}

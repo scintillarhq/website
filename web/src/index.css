@@ -1,0 +1,102 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Sora', 'Noto Sans SC', 'Source Han Sans SC', sans-serif;
+  --font-sans: 'Noto Sans SC', 'Source Han Sans SC', 'Sora', sans-serif;
+  --color-canvas: #0a0e13;
+  --color-surface: #121820;
+  --color-line: #243041;
+  --color-ink: #f2f5f8;
+  --color-muted: #8b97a8;
+  --color-brand: #f0a500;
+  --color-brand-hover: #ffb824;
+  --color-on-brand: #0a0e13;
+  --color-qc: #3ecf8e;
+}
+
+@layer base {
+  :root {
+    --canvas: #0a0e13;
+    --surface: #121820;
+    --line: #243041;
+    --text: #f2f5f8;
+    --text-muted: #8b97a8;
+    --brand: #f0a500;
+    --brand-hover: #ffb824;
+    --on-brand: #0a0e13;
+    --qc: #3ecf8e;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--canvas);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #root {
+    min-height: 100vh;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+@layer utilities {
+  .font-brand {
+    font-family: var(--font-display);
+  }
+
+  .font-cn {
+    font-family: var(--font-sans);
+  }
+}
+
+@keyframes hero-fade {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-drift {
+  from {
+    transform: scale(1.06) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1) translate3d(0, -1.5%, 0);
+  }
+}
+
+.animate-hero-copy {
+  animation: hero-fade 0.9s ease-out both;
+}
+
+.animate-hero-visual {
+  animation: hero-drift 18s ease-out both;
+}
+
+.cta-hover {
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.cta-hover:hover {
+  background: var(--brand-hover);
+  transform: translateY(-1px);
+}
