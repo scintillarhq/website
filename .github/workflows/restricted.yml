@@ -38,6 +38,10 @@ jobs:
           done
       - name: Test with a generated clip and build the rehearsal release
         working-directory: apps/inquiry-api
+        env:
+          PUBLIC_SITE_ORIGIN: ${{ vars.RESTRICTED_SITE_ORIGIN || 'http://localhost:14177' }}
+          PUBLIC_IAM_ORIGIN: ${{ vars.RESTRICTED_IAM_ORIGIN }}
+          PUBLIC_OBJECTSTORE_ORIGIN: ${{ vars.RESTRICTED_OBJECTSTORE_ORIGIN }}
         run: |
           node ../../ops/restricted/fixture.cjs
           npm run release

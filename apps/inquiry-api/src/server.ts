@@ -21,7 +21,8 @@ export async function start() {
   db.ready()
   requireThat(active(db), 'seed_media_first')
   const app = application(db, opt)
-  if (opt.origin.startsWith('http://localhost:')) preview(app, db)
+  if (opt.origin.startsWith('http://localhost:'))
+    preview(app, db, opt.onsite ? 'release/site' : 'release/legacy')
   app.addHook('onClose', async () => {
     db.close()
   })

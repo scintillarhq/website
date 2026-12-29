@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { MediaLibrary, Manifest } from '../../../contracts/admin'
 import { type AdminApi, errorMessage, previewUrl } from '../api'
-import { formatDate, formatSize } from '../format'
+import { formatDate, formatSize, staffName } from '../format'
 import { PublicationForm } from './PublicationForm'
 
 function usedBytes(library: MediaLibrary) {
@@ -155,7 +155,8 @@ export function Media({ api }: { api: AdminApi }) {
               <option value="0">替换当前位置</option>
               {library.history.slice(1).map((edition) => (
                 <option key={edition.id} value={edition.id}>
-                  整站回退到版本 {edition.id} · {formatDate(edition.created)} · {edition.actor}
+                  整站回退到版本 {edition.id} · {formatDate(edition.created)} ·{' '}
+                  {staffName(edition.actor)}
                 </option>
               ))}
             </select>

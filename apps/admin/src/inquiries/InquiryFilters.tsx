@@ -1,3 +1,4 @@
+import { staffName } from '../format'
 import type { FormEvent } from 'react'
 import type { InquiryList } from '../../../contracts/admin'
 
@@ -25,7 +26,9 @@ export function InquiryFilters({ list, onApply }: Props) {
       <select name="owner" aria-label="负责人">
         <option value="">全部负责人</option>
         {list?.owners.map((s) => (
-          <option key={s}>{s}</option>
+          <option key={s} value={s}>
+            {staffName(s)}
+          </option>
         ))}
       </select>
       <select name="source" aria-label="来源">

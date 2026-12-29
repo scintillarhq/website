@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react'
 import type { InquiryDetail, InquiryList } from '../../../contracts/admin'
-import { dueInput } from '../format'
+import { dueInput, staffName } from '../format'
 
 type Props = {
   item: InquiryDetail
@@ -19,7 +19,9 @@ export function FollowUpForm({ item, list, saving, canAssign, onSubmit }: Props)
           <select name="owner" disabled={!canAssign} defaultValue={item.owner || ''}>
             <option value="">未分配</option>
             {list.owners.map((o) => (
-              <option key={o}>{o}</option>
+              <option key={o} value={o}>
+                {staffName(o)}
+              </option>
             ))}
           </select>
         </label>

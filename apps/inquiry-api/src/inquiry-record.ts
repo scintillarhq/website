@@ -57,7 +57,10 @@ export function updateInquiry(store: Store, member: Member, ref: string, input: 
     requireThat(
       owner === null ||
         (typeof owner === 'string' &&
-          store.one('SELECT name FROM users WHERE name=? AND enabled', owner)),
+          store.one(
+            "SELECT name FROM users WHERE name=? AND name GLOB 'iam:*:*' AND enabled=0",
+            owner,
+          )),
     )
     const status = body.status
     requireThat(typeof status === 'string' && states.some((state) => state === status))

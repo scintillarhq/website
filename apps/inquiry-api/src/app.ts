@@ -1,3 +1,4 @@
+import type { StaffIAM } from './accounts.js'
 import Fastify from 'fastify'
 import cookie from '@fastify/cookie'
 
@@ -5,6 +6,7 @@ import { mediaRoutes } from './media-routes.js'
 import { Fault, type Store, type Options } from './store.js'
 import { authenticate } from './auth.js'
 import { inquiryRoutes } from './inquiry-routes.js'
+import { discovery, type Discovery } from './discovery.js'
 
 function publicFailure(error: Error & { statusCode?: number }) {
   if (error instanceof Fault) return { status: error.status, code: error.message }
@@ -13,7 +15,7 @@ function publicFailure(error: Error & { statusCode?: number }) {
   return { status: 503, code: 'unavailable' }
 }
 
-export function application(store: Store, options: Options) {
+export function application(store: Store, options: Options & Discovery & { iam?: StaffIAM }) {
   const app = Fastify({
     bodyLimit: 16384,
     trustProxy: 'loopback',
@@ -23,7 +25,7 @@ export function application(store: Store, options: Options) {
   app.register(cookie)
   app.setErrorHandler((error: Error & { statusCode?: number }, req, reply) => {
     const { status, code } = publicFailure(error)
-    if (status === 403 || status === 429) {
+    if (status === 401 || status === 403 || status === 429) {
       try {
         store.audit(req.member?.name || 'anonymous', 'reject', '', 'denied')
       } catch {
@@ -35,6 +37,9 @@ export function application(store: Store, options: Options) {
   })
   app.setNotFoundHandler((_, reply) => reply.code(404).send({ error: 'missing' }))
   authenticate(app, store, options)
+  for (const { path, type, body } of discovery(options)) {
+    app.get(path, async (_, reply) => reply.type(type + '; charset=utf-8').send(body))
+  }
   app.get('/ready', async (req) => {
     if (!['127.0.0.1', '::1'].includes(req.ip)) throw new Fault(404, 'missing')
     store.ready()

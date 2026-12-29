@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, type FormEvent } from 'react'
 import type { FollowUp, InquiryDetail, InquiryList } from '../../../contracts/admin'
 import { type AdminApi, errorMessage } from '../api'
-import { formatDate, parseDue } from '../format'
+import { formatDate, parseDue, staffName } from '../format'
 import { FollowUpForm } from './FollowUpForm'
 
 type Props = {
@@ -96,14 +96,16 @@ export function InquiryDialog({ id, api, list, close }: Props) {
           </small>
           <p>自动通知未启用，请在后台查看新咨询。</p>
 
-          <FollowUpForm
-            key={item.version}
-            item={item}
-            list={list}
-            saving={saving}
-            canAssign={api.role === 'admin'}
-            onSubmit={save}
-          />
+          {api.canUpdate && (
+            <FollowUpForm
+              key={item.version}
+              item={item}
+              list={list}
+              saving={saving}
+              canAssign={api.role === 'admin'}
+              onSubmit={save}
+            />
+          )}
           <FollowUpHistory history={item.history} />
         </>
       )}
@@ -118,10 +120,10 @@ function FollowUpHistory({ history }: { history: FollowUp[] }) {
       {history.map((event, index) => (
         <article key={index}>
           <small>
-            {formatDate(event.at)} · {event.actor}
+            {formatDate(event.at)} · {staffName(event.actor)}
           </small>
           <strong>
-            {event.status} · {event.owner || '未分配'}
+            {event.status} · {staffName(event.owner || '未分配')}
           </strong>
           <p>{event.note}</p>
           {event.due && <small>计划 {formatDate(event.due)}</small>}

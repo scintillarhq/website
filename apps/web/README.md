@@ -11,7 +11,40 @@ npm run dev -- --background
 
 打开启动命令打印的本地地址。用 `npm run dev -- status` 查询状态，`npm run dev -- logs` 查看日志，`npm run dev -- stop` 停止服务。
 
-站点有六个路由，分别是 `/`、`/products/`、`/tech/`、`/about/`、`/inquiry/` 和 `/privacy/`。首屏视频单独交付，需要预览时将已授权的片源放在 `public/videos/hero.mp4`，不要提交到 Git。
+官网页面包括 `/`、`/products/`、`/tech/`、`/about/`、`/inquiry/` 和 `/privacy/`。首屏视频单独交付，需要预览时将已授权的片源放在 `public/videos/hero.mp4`，不要提交到 Git。
+
+## 客户登录
+
+内部超管先在 IAM 开通客户公司、用户和服务权限。官网只提供前往 IAM 业务登录页的链接，没有自助注册。客户登录后在 IAM 选择已获授权的数据资产服务。员工管理中心仍使用原有入口。
+
+在本机启动 IAM 业务服务后，从 `apps/web` 运行以下命令。
+
+```sh
+PUBLIC_IAM_ORIGIN=http://127.0.0.1:8090 npm run build
+npm run preview -- --background
+```
+
+从任意页面点击页头「客户登录」，手机上先展开「导航菜单」。浏览器在当前标签页进入 IAM 根路径。预览结束运行 `npm run preview -- stop`。
+
+`PUBLIC_IAM_ORIGIN` 只填写可信的 IAM 业务源地址，可带端口，禁止携带账号密码、子路径、查询参数或片段。HTTP 仅用于本机回环预览，正式发布（`PUBLIC_RELEASE=yes`）须使用核准的非回环 HTTPS 地址。未设置或留空时不显示入口。更改配置后需重新构建。
+
+## 服务发现
+
+匿名 GET `/llms.txt` 可查看公开服务索引，`/openapi.json` 描述本站公开 HTTP 接口，`/.well-known/api-catalog` 提供各服务的绝对文档链接。邮箱版没有站内咨询 API。静态预览只提供文档和页面，站内版表单须与同源服务一起运行。
+
+构建时用 `PUBLIC_SITE_ORIGIN` 指定本站源，独立 Astro 本机默认 `http://localhost:4321`。端口改变需显式指定实际来源并重新构建。正式构建须明确指定公开 HTTPS 源。`PUBLIC_IAM_ORIGIN` 和 `PUBLIC_OBJECTSTORE_ORIGIN` 分别填写 IAM 业务域、数据资产服务的公开源，留空的服务从索引和目录中省略。三个地址使用与客户登录相同的校验规则，不能填写内部管理地址。
+
+示例从 `apps/inquiry-api` 运行，两项外部服务须在对应本机端口提供发现文档。
+
+```sh
+export SITE_ORIGIN=http://localhost:4322 PORT=4322
+export PUBLIC_SITE_ORIGIN="$SITE_ORIGIN" PUBLIC_INQUIRY_MODE=onsite
+export PUBLIC_IAM_ORIGIN=http://127.0.0.1:8091 PUBLIC_OBJECTSTORE_ORIGIN=http://localhost:8789
+npm run build
+npm run sites
+```
+
+按[咨询服务指南](../inquiry-api/README.md)准备演练数据和独立的服务端配置，保留这些公开环境变量启动同源服务。把 IAM 客户端凭据留在服务进程，避免其进入构建环境。
 
 ## 构建和验证
 

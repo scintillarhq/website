@@ -20,3 +20,7 @@ export function dueInput(timestamp: number | null) {
 export function parseDue(value: string) {
   return value ? Date.parse(value + '+08:00') : null
 }
+
+export function staffName(name: string) {
+  return name.replace(/^iam:[0-9a-f-]{36}:/i, '')
+}

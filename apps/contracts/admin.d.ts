@@ -1,5 +1,11 @@
 // Type-only contract between the same-origin admin client and inquiry service.
-export type Member = { name: string; role: 'admin' | 'staff'; csrf: string }
+export type Member = {
+  name: string
+  role: 'admin' | 'staff'
+  csrf: string
+  canUpdate: boolean
+  canMedia: boolean
+}
 
 export type InquiryView = 'total' | 'pending' | 'mine' | 'overdue'
 export type InquiryStatus = '待处理' | '已联系' | '跟进中' | '已归档' | '无效'

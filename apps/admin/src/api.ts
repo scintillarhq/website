@@ -11,7 +11,8 @@ const errors: Record<string, string> = {
   conflict: '记录已更新，请刷新后重试',
   format: '请检查文件格式、编码和尺寸',
   space: '剩余空间不足，请联系管理员',
-  login: '账号、密码或动态码不正确',
+  login: '登录已失效，请重试',
+  unavailable: '服务暂时不可用，请稍后重试',
   busy: '服务繁忙，请稍候',
   missing: '记录不存在或无法访问',
   pair: '更换视频时需要同时确认海报',
@@ -80,8 +81,8 @@ export async function restoreMember(signal: AbortSignal) {
   }
 }
 
-export function login(form: HTMLFormElement) {
-  return request<Member>('login', { data: Object.fromEntries(new FormData(form)) })
+export function login() {
+  return request<{ url: string }>('login', { data: {} })
 }
 
 export const previewUrl = (id: string) => '/api/admin/media/' + encodeURIComponent(id)
@@ -99,12 +100,17 @@ type Publication = {
   confirm: boolean
 } & ({ changes: Manifest; revert?: never } | { revert: number; changes?: never })
 
-export function createAdminApi({ name, role, csrf }: Member, expire: () => void) {
+export function createAdminApi(
+  { name, role, csrf, canMedia, canUpdate }: Member,
+  expire: () => void,
+) {
   const session = { csrf, expire }
   const inquiryPath = (ref: string) => 'inquiries/' + encodeURIComponent(ref)
   return {
     name,
     role,
+    canMedia,
+    canUpdate,
     logout: () => request('logout', { session, data: {} }),
     list(view: InquiryView, page: number, filters: string, signal: AbortSignal) {
       const query = new URLSearchParams(filters)

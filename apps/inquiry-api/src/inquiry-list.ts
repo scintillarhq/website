@@ -35,7 +35,7 @@ export function listInquiries(store: Store, member: Member, query: unknown): Inq
   if (filters.view === 'overdue') addFilter('due<? AND ' + open, now)
   if (filters.search) addFilter('instr(lower(company),lower(?))>0', str(filters.search, 120))
   for (const key of ['status', 'owner', 'source']) {
-    if (filters[key]) addFilter(key + '=?', str(filters[key], 50))
+    if (filters[key]) addFilter(key + '=?', str(filters[key], 180))
   }
 
   const page = Number(filters.page || 1)
@@ -62,7 +62,9 @@ export function listInquiries(store: Store, member: Member, query: unknown): Inq
     sources: { ...actions, import: '历史导入' },
     owners: admin
       ? store
-          .all<{ name: string }>('SELECT name FROM users WHERE enabled ORDER BY name')
+          .all<{ name: string }>(
+            "SELECT name FROM users WHERE name GLOB 'iam:*:*' AND enabled=0 ORDER BY name",
+          )
           .map((row) => row.name)
       : [member.name],
   }

@@ -1,4 +1,7 @@
+import { customerLoginUrl } from './customer-login'
+
 const env = import.meta.env
+export const customerLogin = customerLoginUrl(env.PUBLIC_IAM_ORIGIN, env.PUBLIC_RELEASE === 'yes')
 export const onsite = env.PUBLIC_INQUIRY_MODE === 'onsite'
 export const media = (path: string) => (onsite ? '/media' + path : path)
 export const icp = env.PUBLIC_ICP?.trim() ?? '粤ICP备2026217751号-1'

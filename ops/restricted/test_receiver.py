@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from bundle import build
-from receiver import deploy, validate, switch, LIMIT
+from receiver import deploy, validate, switch, get, healthy, DISCOVERY, LIMIT
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1] / "apps/inquiry-api/release"
@@ -29,12 +29,53 @@ class Delivery(unittest.TestCase):
         self.assertIn("admin/main.js", files)
         self.assertIn("service/dist/server.js", files)
         self.assertIn("site/privacy/index.html", files)
+        for path in DISCOVERY:
+            self.assertIn("site/" + path, files)
+
+    def test_discovery(self):
+        for path in DISCOVERY:
+            obj = copy.deepcopy(self.obj)
+            del obj["files"]["site/" + path]
+            with self.assertRaisesRegex(ValueError, "files"):
+                validate(json.dumps(obj).encode(), self.folder)
+        with patch("receiver.http.client.HTTPConnection") as connection:
+            response = connection.return_value.getresponse.return_value
+            response.status = 200
+            response.getheader.return_value = "application/json"
+            with self.assertRaisesRegex(ValueError, "content type"):
+                get(14177, "/.well-known/api-catalog", content_type="application/linkset+json")
+
+    def test_discovery_health_and_previous_release(self):
+        seen = {}
+
+        def read(port, path, status=200, headers=None, content_type=None):
+            if path == "/ready":
+                return b'{"ok": true}'
+            if status == 206:
+                return b"x" * 128
+            if status != 200:
+                return b""
+            if path == "/admin/main.js":
+                return (self.folder / "admin/main.js").read_bytes()
+            if content_type:
+                seen[path[1:]] = content_type
+                return (self.folder / "site" / path[1:]).read_bytes()
+            return (self.folder / "site" / path[1:] / "index.html").read_bytes()
+
+        with patch("receiver.get", side_effect=read):
+            healthy(self.folder)
+            self.assertEqual(seen, DISCOVERY)
+            seen.clear()
+            with patch.object(Path, "exists", return_value=False):
+                healthy(self.folder)
+            self.assertFalse(seen)
 
     def test_reject_before_switch(self):
         for malformed in (b"", self.raw[:-3], b"x" * (LIMIT + 1), b'{"files":1,"files":2}'):
             with self.assertRaises(ValueError):
                 validate(malformed, self.folder)
         for path in ("../bad", "site/../../bad", "/bad", "site/.env", "service/dist/side.sh",
+                     "site/.well-known/other", "site/anything.json", "site/llms.txt.bak",
                      "site/videos/hero.mp4", "site/unsafe\\name", "service/node_modules/app.js"):
             obj = copy.deepcopy(self.obj)
             obj["files"][path] = obj["files"]["admin/main.js"]

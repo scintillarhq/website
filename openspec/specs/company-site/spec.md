@@ -56,6 +56,7 @@ The 智能体 page (route MAY remain `/products`) SHALL present the product name
 #### Scenario: Sales-only metrics stay off the site
 - **WHEN** a visitor reads the 手机中框 scene content
 - **THEN** the page does not show recall 95%, accuracy 90%, ~300ms latency, or “≥3× speedup” style figures
+
 ### Requirement: Core technology page with team credibility
 The 关于我们 page (route MAY remain `/tech`) SHALL explain capability points that support industrial AI agents for industrial QC (感知、判断、产线协同 / engineering deliverability) and SHALL present the four founders with locked roles: 谢思阳 = 创始人; 刘梦宇 = 联合创始人 · 首席科学家; 陈润 = 联合创始人; 谢海军 = 联合创始人 · 首席架构师. The 核心团队 section MUST use the supplied portraits in their original colors and give every member one short biography paragraph. The page title / nav label MUST be **关于我们** (not 核心能力). Presentation SHALL use a polished equal-weight visual grid with entrance motion consistent with site cinematics. Team copy MUST NOT use the word 股东. For Liu Mengyu / 刘梦宇, public YOLO wording SHALL use **YOLO26 论文共同作者** and MUST NOT claim YOLO27. Huawei landing claims MAY include user-confirmed wafer/Ascend, campus face recognition at million-user scale, and CBG cracked-screen detection at million-device after-sales automation, with algorithm emphasis on 刘梦宇 and architecture/HA/concurrency emphasis on 谢思阳 and 陈润. Capability copy MUST NOT center the retired QC-cost value line as the page thesis.
 
@@ -209,3 +210,48 @@ The company website SHALL use 粤ICP备2026217751号-1 as the verified default w
 
 - **WHEN** PUBLIC_ICP is explicitly blank
 - **THEN** previews may omit the link and a public release fails the existing validation
+
+### Requirement: Customer sign-in through IAM
+
+When an IAM origin is configured, every website page in both inquiry modes SHALL offer a separate 客户登录 link on desktop and in the mobile menu. The website MUST retain its four primary destinations and inquiry actions, and MUST NOT offer public registration, collect customer credentials or link customers to the staff console.
+
+#### Scenario: A customer follows the link
+
+- **WHEN** a visitor activates 客户登录 with a pointer or keyboard, including from a page with query parameters
+- **THEN** the browser opens the configured IAM root path in the same tab without query parameters, fragments or referrer
+- **AND** the link remains usable without JavaScript
+
+#### Scenario: IAM is not configured
+
+- **WHEN** the IAM origin is unset or blank
+- **THEN** the existing site builds without a customer login link
+
+#### Scenario: Invalid configuration
+
+- **WHEN** the origin contains credentials, a non-root path, query, fragment or an unsupported scheme
+- **THEN** the build fails without printing the configured value
+- **AND** HTTP is allowed only for local loopback previews and public releases require a non-local HTTPS origin
+
+### Requirement: 按实际开放接口发布服务发现
+
+官网 SHALL 通过匿名 GET 提供 /llms.txt Markdown 索引、/openapi.json OpenAPI 描述和 /.well-known/api-catalog 目录。目录 SHALL 使用 application/linkset+json，每个服务使用绝对 anchor、service-doc、service-desc，外部 IAM 与数据资产服务仅使用可信公开源配置。文档 SHALL 说明访客例外、人员和机器凭据边界，排除内部接口、凭据和业务记录。
+
+#### Scenario: 站内咨询模式
+- **WHEN** 使用站内表单且配置 IAM 与数据资产服务
+- **THEN** 公开索引和目录列出三项服务，本站 OpenAPI 列出发现路径与匿名咨询的来源、字段、限制、权限、响应及错误
+
+#### Scenario: 旧版和未配置的服务
+- **WHEN** 构建旧版站点并未配置外部服务
+- **THEN** 目录只包含本站，文档不声明站内咨询接口，旧版预览不接受该请求
+
+#### Scenario: 不可信配置或请求头
+- **WHEN** 配置非源地址、不安全的外部 HTTP 或发布时的回环地址，或请求带有任意 Host
+- **THEN** 无效配置被拒，文档地址不从请求推导
+
+### Requirement: 接口维护同步与可执行检查
+
+项目 SHALL 明确接口增删改须同步公开描述、索引、目录、相关说明与测试。常规检查 SHALL 核对路由方法、公开权限、响应媒体类型、文档引用和敏感信息。
+
+#### Scenario: 运行例行检查
+- **WHEN** 接口与文档不同步、访问范围改变、链接失效或发现文件混入敏感内容
+- **THEN** 检查失败，要求核查实现和全部发现材料

@@ -1,3 +1,4 @@
+import { staffName } from './format'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { Member } from '../../contracts/admin'
 import { createAdminApi, errorMessage, login, restoreMember, type AdminApi } from './api'
@@ -32,7 +33,7 @@ export function App() {
     setError('')
     setBusy(true)
     try {
-      setMember(await login(event.currentTarget))
+      location.assign((await login()).url)
     } catch (error) {
       setError(errorMessage(error))
     } finally {
@@ -91,14 +92,14 @@ function Dashboard({ api, onLogout, busy, error }: DashboardProps) {
           <button aria-pressed={!media} onClick={() => setMedia(false)}>
             业务咨询
           </button>
-          {api.role === 'admin' && (
+          {api.canMedia && (
             <button aria-pressed={media} onClick={() => setMedia(true)}>
               媒体管理
             </button>
           )}
         </nav>
         <div className="account">
-          {api.name}
+          {staffName(api.name)}
           <button onClick={onLogout} disabled={busy}>
             退出
           </button>

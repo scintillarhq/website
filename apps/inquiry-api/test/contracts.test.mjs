@@ -32,7 +32,7 @@ test('admin inquiry responses expose only the intended fields as storage evolves
   for (const table of ['inquiries', 'delivery', 'events', 'users']) {
     db.db.exec(`ALTER TABLE ${table} ADD COLUMN internal_${table} TEXT DEFAULT 'internal'`)
   }
-  fields((await admin('me')).json(), 'name role csrf')
+  fields((await admin('me')).json(), 'name role csrf canMedia canUpdate')
   const list = await admin('inquiries')
   assert.equal(list.headers['cache-control'], 'no-store')
   fields(list.json(), 'counts rows total states sources owners')
@@ -74,19 +74,25 @@ test('staff filters preserve the owner scope and failed writes roll back with no
   const visible = await submit()
   const hidden = await submit({ ...message(), company: 'Hidden' })
   const path = 'inquiries/' + visible
-  const update = { owner: 'B', version: 1, status: '跟进中', due: Date.now() - 1000 }
+  const update = { owner: staff.owner, version: 1, status: '跟进中', due: Date.now() - 1000 }
   assert.equal((await admin(path, update)).statusCode, 200)
   for (const query of ['view=pending', 'search=Hidden', 'owner=A', 'source=home']) {
     const list = (await staff('inquiries?' + query)).json()
     assert.deepEqual(list.counts, { total: 1, pending: 0, mine: 1, overdue: 1 })
-    assert.deepEqual(list.owners, ['B'])
+    assert.deepEqual(list.owners, [staff.owner])
     assert.deepEqual(list.rows, [])
     assert.equal(list.total, 0)
   }
   const denied = await staff('inquiries/' + hidden, update)
   assert.equal(denied.statusCode, 404)
   assert.deepEqual(denied.json(), { error: 'missing' })
-  assert.ok(db.one("SELECT 1 FROM audit WHERE actor='B' AND subject=? AND result='denied'", hidden))
+  assert.ok(
+    db.one(
+      "SELECT 1 FROM audit WHERE actor=? AND subject=? AND result='denied'",
+      staff.owner,
+      hidden,
+    ),
+  )
 
   db.db.exec(
     "CREATE TRIGGER fail_event BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT,'private error'); END",
@@ -98,7 +104,10 @@ test('staff filters preserve the owner scope and failed writes roll back with no
   assert.equal(item.version, 2)
   assert.equal(item.status, '跟进中')
   assert.equal(item.history.length, 1)
-  assert.equal(db.one("SELECT 1 FROM audit WHERE actor='B' AND action='update'"), undefined)
+  assert.equal(
+    db.one("SELECT 1 FROM audit WHERE actor=? AND action='update'", staff.owner),
+    undefined,
+  )
 })
 
 test('media library and edition responses have explicit fields independent of storage', async (t) => {

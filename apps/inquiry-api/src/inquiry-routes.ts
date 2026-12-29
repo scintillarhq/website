@@ -6,11 +6,16 @@ import { getInquiry, updateInquiry, rejectRetry } from './inquiry-record.js'
 
 type ByReference = { Params: { ref: string } }
 
-export function inquiryRoutes(app: FastifyInstance, store: Store, options: Options) {
-  app.post('/api/inquiries', async (req) => {
-    if (options.paused) throw new Fault(503, 'paused')
-    return receive(store, options, req.body)
-  })
+export function inquiryRoutes(
+  app: FastifyInstance,
+  store: Store,
+  options: Options & { onsite?: boolean },
+) {
+  if (options.onsite !== false)
+    app.post('/api/inquiries', async (req) => {
+      if (options.paused) throw new Fault(503, 'paused')
+      return receive(store, options, req.body)
+    })
 
   const root = '/api/admin/inquiries'
   app.get(root, async (req) => listInquiries(store, req.member, req.query))
