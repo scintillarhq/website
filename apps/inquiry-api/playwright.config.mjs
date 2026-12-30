@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { reports } from './scripts/reports.mjs'
 
 // On macOS use the isolated shell even when the test runner did not inherit the environment.
 const executablePath =
@@ -11,6 +12,7 @@ const executablePath =
 
 export default defineConfig({
   testDir: 'browser',
+  outputDir: reports.playwright,
   workers: 1,
   timeout: 60000,
   retries: 0,

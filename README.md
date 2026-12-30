@@ -37,6 +37,14 @@ npm run dev --prefix apps/web -- --background
 | [ops/restricted](ops/restricted/) | 受限站打包、部署与验收 |
 | [ops/local](ops/local/README.md) | 本地分支清理工具 |
 
+## 本地测试报告
+
+原始报告按需写到仓库根目录的 `docs/reports/`，Git 会忽略该目录。压测和资源测量使用 `benchmarks/`，自动化测试使用 `tests/`，覆盖率使用 `coverage/`，测试截图使用 `screenshots/`。各类别下按应用分目录。新检出没有这些文件也可正常开发。
+
+[生成咨询服务报告](apps/inquiry-api/README.md#本地测试报告) · [查阅正式验收记录](apps/inquiry-api/VERIFICATION.md)
+
+测试源码、视觉基准、正式文档和 OpenSpec 验收结论继续纳入版本管理。仅用合成数据复测，勿将原始报告加入 Git、发布包或公开附件。
+
 ## 提交与交付
 
 所有修改（包括文档和回退）都从最新的 `origin/master` 创建主题分支。功能和缺陷修复按 [OpenSpec 流程](AGENTS.md#openspec)执行。完成本地验证后，用 `git push -u origin HEAD` 推送分支，创建或更新目标为 `master` 的 PR，并说明验证结果和部署影响。

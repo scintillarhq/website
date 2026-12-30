@@ -12,6 +12,6 @@ export async function restoreMember(signal: AbortSignal) {
   }
 }
 
-export function login(form: HTMLFormElement) {
-  return request<Member>('login', { data: Object.fromEntries(new FormData(form)) })
+export function login() {
+  return request<{ url: string }>('login', { data: {} })
 }

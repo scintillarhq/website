@@ -1,6 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { enroll, suspend } from './accounts.js'
 import { Fault, Store, requireThat, str } from './store.js'
 import { config, dataRoot } from './config.js'
 import { seed } from './media.js'
@@ -21,21 +20,6 @@ async function run() {
         initializeJournal(db)
         return { version }
       }
-      case 'add': {
-        requireThat(!process.stdin.isTTY && c, 'password_from_pipe_and_new_secret_path_required')
-        const password = readFileSync(0, 'utf8').replace(/\r?\n$/, '')
-        const otp = await enroll(db, a, b, password)
-        try {
-          writeFileSync(c, otp.toString(), { mode: 0o600, flag: 'wx' })
-        } catch (error) {
-          suspend(db, a)
-          throw error
-        }
-        return { enrolled: true }
-      }
-      case 'disable':
-        suspend(db, a)
-        return { disabled: true }
       case 'preview-import':
       case 'import':
         return ingest(db, a, readFileSync(b, 'utf8'), cmd === 'import')

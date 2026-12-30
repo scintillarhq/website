@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { inspect, verifyOutput } from '../scripts/check.mjs'
+import { inspect, verifyOutput, verifyReports } from '../scripts/check.mjs'
+import { reportPaths, reports } from '../scripts/reports.mjs'
 import { context, message } from './fixture.mjs'
 
 test('release refuses stale, incomplete or nested builds', (t) => {
@@ -50,4 +51,39 @@ test('rollback switch refuses new writes and preserves prior inquiries', async (
     db.all('SELECT ref FROM inquiries').map((row) => row.ref),
     [ref],
   )
+})
+
+test('local report paths keep test output, screenshots and resource measurements separate', () => {
+  const root = resolve(import.meta.dirname, '../../../docs/reports')
+  assert.equal(reports.tests, join(root, 'tests/inquiry-api'))
+  assert.equal(reports.playwright, join(reports.tests, 'playwright'))
+  assert.equal(reports.screenshots, join(root, 'screenshots/inquiry-api'))
+  assert.equal(reports.benchmarks, join(root, 'benchmarks/inquiry-api'))
+  const image = 'docs/reports/screenshots/inquiry-api/form.png'
+  assert.throws(() => inspect(image, Buffer.from('test')), /local report/)
+  assert.throws(() => inspect('site/' + image, Buffer.from('test'), true), /local report/)
+})
+
+test('release requires current nonempty test reports and inspects optional clean output', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'scint-report-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dirs = reportPaths(root)
+  mkdirSync(dirs.tests, { recursive: true })
+  mkdirSync(dirs.benchmarks, { recursive: true })
+  for (const [dir, name] of [
+    [dirs.tests, 'results.txt'],
+    [dirs.tests, 'browser.txt'],
+    [dirs.benchmarks, 'rss.json'],
+  ]) {
+    assert.throws(() => verifyReports(dirs), /ENOENT/)
+    const file = join(dir, name)
+    writeFileSync(file, '')
+    assert.throws(() => verifyReports(dirs), /invalid test report/)
+    writeFileSync(file, message().contact)
+    assert.throws(() => verifyReports(dirs), /sensitive output/)
+    writeFileSync(file, name.endsWith('.json') ? '{"workerPeakKiB":1}' : 'Passed')
+  }
+  assert.doesNotThrow(() => verifyReports(dirs))
+  writeFileSync(join(dirs.tests, 'clean.txt'), message().contact)
+  assert.throws(() => verifyReports(dirs), /sensitive output/)
 })

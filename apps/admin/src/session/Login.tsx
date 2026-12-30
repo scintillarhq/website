@@ -21,28 +21,10 @@ export function Login({ busy, error, onSubmit }: Props) {
       <form onSubmit={onSubmit} className="card login">
         <Brand />
         <h1>登录管理中心</h1>
-        <label>
-          成员账号
-          <input name="name" autoComplete="username" required />
-        </label>
-        <label>
-          密码
-          <input name="password" type="password" autoComplete="current-password" required />
-        </label>
-        <label>
-          动态验证码
-          <input
-            name="code"
-            pattern="[0-9]{6}"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="6 位数字"
-            required
-          />
-        </label>
+        <p>仅限已获授权的内部员工。请前往统一身份服务完成登录和动态验证码验证。</p>
         <p role="alert">{error}</p>
         <button className="primary" disabled={busy}>
-          登录 →
+          使用 IAM 登录
         </button>
       </form>
     </main>

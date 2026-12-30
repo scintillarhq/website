@@ -1,3 +1,5 @@
+import { customerLoginUrl } from '../customer-login.ts';
+
 interface PublicSiteEnv {
   PUBLIC_INQUIRY_MODE?: string;
   PUBLIC_RELEASE?: string;
@@ -7,28 +9,6 @@ interface PublicSiteEnv {
   PUBLIC_NOTICE_VERSION?: string;
   PUBLIC_RETENTION_DAYS?: string;
   PUBLIC_APPROVED?: string;
-}
-
-const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
-
-function loginLink(input: string | undefined, release: boolean): string | undefined {
-  const value = input?.trim();
-  if (!value) return undefined;
-
-  // Check the original authority too. URL alone normalizes dot paths and
-  // accepts abbreviated IPv4 addresses or a backslash as a path separator.
-  const match = /^https?:\/\/([^\\/?#@\s]+)\/?$/i.exec(value);
-  if (!match || !URL.canParse(value)) throw new Error('Invalid PUBLIC_IAM_ORIGIN');
-  const url = new URL(value);
-  const authority = match[1].toLowerCase();
-  const defaultPort = url.protocol === 'https:' ? '443' : '80';
-  const canonical =
-    authority === url.host || (!url.port && authority === url.hostname + ':' + defaultPort);
-  const localPreview = !release && url.protocol === 'http:' && loopback.has(url.hostname);
-  if (!canonical || url.port === '0' || (url.protocol !== 'https:' && !localPreview)) {
-    throw new Error('Invalid PUBLIC_IAM_ORIGIN');
-  }
-  return url.origin + '/';
 }
 
 export function publicSite(env: PublicSiteEnv) {
@@ -61,6 +41,6 @@ export function publicSite(env: PublicSiteEnv) {
     notice,
     retention,
     approved,
-    iamLogin: loginLink(env.PUBLIC_IAM_ORIGIN, release),
+    iamLogin: customerLoginUrl(env.PUBLIC_IAM_ORIGIN, release),
   };
 }

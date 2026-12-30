@@ -35,12 +35,16 @@ export function mediaRoutes(app: FastifyInstance, store: Store, options: Options
     return serveFile(reply, join(mediaDir(store), 'private'), asset.digest, mime)
   })
   app.post<{ Querystring: { slot: string } }>(route, async (req) =>
-    upload(req.member, {
-      slot: req.query.slot,
-      body: req.body,
-      mime: req.headers['content-type'] || '',
-      length: Number(req.headers['content-length']),
-    }),
+    upload(
+      req.member,
+      {
+        slot: req.query.slot,
+        body: req.body,
+        mime: req.headers['content-type'] || '',
+        length: Number(req.headers['content-length']),
+      },
+      req.reauthorize,
+    ),
   )
   app.post(route + '/publish', async (req) => publish(store, req.member.name, req.body))
 }

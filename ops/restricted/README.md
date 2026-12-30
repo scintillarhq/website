@@ -58,7 +58,13 @@ gh api repos/scintillarhq/website/environments/scin-restricted/deployment-branch
 1. 核对 `receiver.py` 和 `install.sh` 的既有受限版本、两份服务单元、状态目录、回环端口和磁盘余量。先做可恢复的状态快照。仅在匹配的 Ubuntu 主机上安装。
 2. 生成专用 Ed25519 密钥，私钥通过环境密钥存储，服务器只放公钥。将不带注释的单行公钥命名为 `stage.pub`，与核验过的工具放到独立、受保护的安装目录。由运维人员执行一次 `bash install.sh`。无需新增公网监听或配置管理员密钥。
 3. 受限用户只接受固定探测或有界投递。主机本地套接字串行接收，拒绝未知路径、错误摘要、旧序号和非预览包。检查 `systemctl is-active scin-drop.socket scin-stage scin-proxy scin-stage-check.timer`、当前指针下的 `receipt.json` 和受限站健康状态。验收时复核公网原站指针和内容。
-4. 先生成本地演练包，再从仓库根目录运行 `python3 -B -m unittest discover -s ops/restricted -v`。Linux 执行全部 5 项测试，Windows 跳过依赖 Linux 目录链接的 2 项，交付必须通过 Linux 检查。
+4. 先生成本地演练包，再从仓库根目录运行 `python3 -B -m unittest discover -s ops/restricted -v`。Linux 执行全部测试，Windows 跳过依赖 Linux 目录链接的 2 项，交付必须通过 Linux 检查。
+
+## 发现文档兼容性
+
+上线前须另行审查并更新接收器和静态代理。旧接收器会拒收含新路径的包。新包必须包含 `site/llms.txt`、`site/openapi.json`、`site/.well-known/api-catalog`，代理精确提供对应的站点根路径，分别返回 `text/plain`、`application/json`、`application/linkset+json`。仅放行这一个隐藏路径，避免把其他隐藏文件、管理域或鉴权接口暴露给访客。新包健康检查核对三者的正文和响应类型，无这些文件的旧基线仍可回退。
+
+演练构建只读取用于公开展示的仓库变量 `RESTRICTED_SITE_ORIGIN`、`RESTRICTED_IAM_ORIGIN` 和 `RESTRICTED_OBJECTSTORE_ORIGIN`，分别对应[官网配置](../../apps/web/README.md#服务发现)中的三个源。默认值为受限主机自检入口 `http://localhost:14177`，外部服务默认省略。禁止在这些变量中存放私有域名、凭据或客户信息。核实目标站点源与反向代理一致。涉及域名、端口或模式的调整需重新生成并验证文档。仓库中的主机侧改动不会自动安装。
 
 ## 故障处理
 

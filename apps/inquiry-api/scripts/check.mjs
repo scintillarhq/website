@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync, statSync, lstatSync, existsSync } from 'node:fs'
-import { join, resolve, relative } from 'node:path'
+import { basename, join, resolve, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { reports } from './reports.mjs'
 export function paths(directory) {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile())
@@ -9,8 +10,11 @@ export function paths(directory) {
     .sort()
 }
 export function inspect(name, bytes, publicOutput = false) {
+  if (/(?:^|\/)docs\/reports\//i.test(name)) throw Error('unexpected local report ' + name)
   if (
-    /(?:^|\/)(?:uploads?|state|backups?|dist|node_modules|private|test-results|release)\//i.test(name) &&
+    /(?:^|\/)(?:uploads?|state|backups?|dist|node_modules|private|test-results|release)\//i.test(
+      name,
+    ) &&
     !publicOutput
   )
     throw Error('unexpected material ' + name)
@@ -21,7 +25,10 @@ export function inspect(name, bytes, publicOutput = false) {
     !name.endsWith('.env.example')
   )
     throw Error('restricted file ' + name)
-  if (bytes.toString('ascii', 4, 8) === 'ftyp' || bytes.toString('ascii', 0, 15) === 'SQLite format 3')
+  if (
+    bytes.toString('ascii', 4, 8) === 'ftyp' ||
+    bytes.toString('ascii', 0, 15) === 'SQLite format 3'
+  )
     throw Error('unexpected file type ' + name)
   if (bytes.subarray(0, 512).includes(0)) return
   const content = bytes.toString('utf8')
@@ -53,7 +60,8 @@ export function inspect(name, bytes, publicOutput = false) {
   }
   for (const pattern of rules) {
     const hits = content.match(pattern) || []
-    if (hits.some((value) => value !== 'sales@scintillar.cn')) throw Error('sensitive output ' + name)
+    if (hits.some((value) => value !== 'sales@scintillar.cn'))
+      throw Error('sensitive output ' + name)
   }
 }
 // tsc and esbuild can leave files behind after a rename. The receiver accepts only flat output.
@@ -66,6 +74,20 @@ export function verifyOutput(directory, expected) {
     }
   }
   if (remaining.size) throw Error('incomplete build output in ' + directory)
+}
+
+export function verifyReports(dirs = reports) {
+  for (const file of [
+    join(dirs.tests, 'results.txt'),
+    join(dirs.tests, 'browser.txt'),
+    join(dirs.benchmarks, 'rss.json'),
+    join(dirs.tests, 'clean.txt'),
+  ]) {
+    if (basename(file) === 'clean.txt' && !existsSync(file)) continue
+    const stat = lstatSync(file)
+    if (!stat.isFile() || !stat.size) throw Error('invalid test report ' + basename(file))
+    inspect(basename(file), readFileSync(file), true)
+  }
 }
 
 export function verify() {
@@ -101,11 +123,7 @@ export function verify() {
       count++
     }
   }
-  for (const name of ['results.txt', 'browser.txt', 'rss.json', 'clean.txt']) {
-    const file = join('release', name)
-    if (name === 'clean.txt' && !existsSync(file)) continue
-    inspect(name, readFileSync(file), true)
-  }
+  verifyReports()
   console.log(
     'Checked ' + names.size + ' repository paths and ' + count + ' bundled files plus test reports',
   )

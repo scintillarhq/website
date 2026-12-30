@@ -1,41 +1,71 @@
 import { test, expect } from '@playwright/test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { randomUUID } from 'node:crypto'
 import ffmpeg from '@ffmpeg-installer/ffmpeg'
 import ffprobe from '@ffprobe-installer/ffprobe'
 import { Store, hash } from '../dist/store.js'
 import { application } from '../dist/app.js'
 import { preview } from '../dist/preview.js'
 import { seed } from '../dist/media.js'
-import { enroll } from '../dist/accounts.js'
+import { reports } from '../scripts/reports.mjs'
+import { fakeIAM } from '../test/iam.mjs'
+import { rememberOwner } from '../dist/accounts.js'
 import { message } from '../test/fixture.mjs'
 import { checkCustomerLogin } from './navigation.mjs'
 
-let root, db, app, otp, base
-const opt = { notice: 'preview', days: 180, ffmpeg: ffmpeg.path, ffprobe: ffprobe.path, reserve: 1 }
-const password = randomUUID()
+let root, db, app, base
+const iam = fakeIAM()
+const manager = iam.register('manager', 'admin')
+const sales = iam.register('sales')
+const originalFetch = globalThis.fetch
+let signingIn
+const issuer = createServer((req, res) => {
+  if (!signingIn || !req.url.startsWith('/oauth/authorize?')) return res.writeHead(404).end()
+  const location = iam.redirect(iam.config.issuer + req.url, signingIn)
+  signingIn = undefined
+  res.writeHead(303, { location }).end()
+})
+const opt = {
+  iam: iam.config,
+  notice: 'preview',
+  days: 180,
+  ffmpeg: ffmpeg.path,
+  ffprobe: ffprobe.path,
+  reserve: 1,
+}
 async function serve(site = 'site') {
-  const options = { ...opt, origin: 'http://127.0.0.1' }
+  const options = { ...opt, origin: 'http://127.0.0.1', onsite: site !== 'legacy' }
   const server = application(db, options)
   preview(server, db, 'release/' + site)
   options.origin = await server.listen({ port: 0, host: '127.0.0.1' })
   return [server, options.origin]
 }
 test.beforeAll(async () => {
+  mkdirSync(reports.screenshots, { recursive: true })
+  mkdirSync(reports.benchmarks, { recursive: true })
   root = mkdtempSync(join(tmpdir(), 'scint-browser-'))
   db = new Store(root)
   await seed(db, '../web/public', opt, '测试素材')
-  otp = await enroll(db, 'manager', 'admin', password)
-  await enroll(db, 'sales', 'staff', randomUUID())
+  issuer.listen(0, '127.0.0.1')
+  await once(issuer, 'listening')
+  iam.config.issuer = 'http://127.0.0.1:' + issuer.address().port
+  globalThis.fetch = iam.fetch
+  rememberOwner(db, sales)
   ;[app, base] = await serve()
 })
 test.afterAll(async () => {
+  globalThis.fetch = originalFetch
+  issuer.close()
   await app?.close()
   db?.close()
   if (root) rmSync(root, { recursive: true, force: true, maxRetries: 3 })
-  writeFileSync('release/rss.json', JSON.stringify({ workerPeakKiB: process.resourceUsage().maxRSS }))
+  writeFileSync(
+    join(reports.benchmarks, 'rss.json'),
+    JSON.stringify({ workerPeakKiB: process.resourceUsage().maxRSS }),
+  )
 })
 
 for (const scripts of [true, false]) {
@@ -57,11 +87,13 @@ async function fill(page, contact) {
   await input(page, 'contact').fill(contact)
   await input(page, 'consent').check()
 }
-async function signIn(page, name, secret, factor) {
-  await input(page, 'name').fill(name)
-  await input(page, 'password').fill(secret)
-  await input(page, 'code').fill(factor.generate())
-  await page.getByText('登录 →').click()
+async function signIn(page, person) {
+  signingIn = person
+  await expect(page.locator('input[type=password]')).toHaveCount(0)
+  const callback = page.waitForResponse('**/api/admin/callback?*')
+  await page.getByRole('button', { name: '使用 IAM 登录' }).click()
+  expect((await callback).status()).toBe(303)
+  await page.waitForURL(base + '/admin/')
   await expect(page.getByRole('heading', { name: '业务咨询' })).toBeVisible()
 }
 async function viewport(page) {
@@ -79,10 +111,10 @@ test('desktop and 360px, version rejection, invalid input, lost response and key
   await expect(input(page, 'topic')).toHaveValue('手机中框外观缺陷检测')
   await expect(input(page, 'consent')).not.toBeChecked()
   await viewport(page)
-  await page.screenshot({ path: 'release/form.png', fullPage: true })
+  await page.screenshot({ path: join(reports.screenshots, 'form.png'), fullPage: true })
   await page.setViewportSize({ width: 360, height: 800 })
   await viewport(page)
-  await page.screenshot({ path: 'release/narrow.png', fullPage: true })
+  await page.screenshot({ path: join(reports.screenshots, 'narrow.png'), fullPage: true })
   await input(page, 'name').focus()
   await page.keyboard.press('Tab')
   await expect(input(page, 'company')).toBeFocused()
@@ -131,17 +163,17 @@ test('admin workflow, untrusted text, private previews, shared replacement and f
   if (!db.one('SELECT ref FROM inquiries'))
     await request.post(base + '/api/inquiries', { headers: { Origin: base }, data: message() })
   await page.goto(base + '/admin/')
-  await signIn(page, 'manager', password, otp)
+  await signIn(page, manager)
   const row = page.locator('.row').filter({ hasText: message().company }).first()
   await expect(row).toContainText('***')
-  await page.screenshot({ path: 'release/dashboard.png' })
+  await page.screenshot({ path: join(reports.screenshots, 'dashboard.png') })
   await row.click()
   const detail = page.locator('dialog')
   await expect(detail).toContainText('自动通知未启用')
   await expect(detail.getByRole('button', { name: '重新发送' })).toHaveCount(0)
   await expect(detail.locator('.message')).toHaveText(message().message)
   await expect(detail.locator('.message b')).toHaveCount(0)
-  await detail.locator('[name=owner]').selectOption('sales')
+  await detail.locator('[name=owner]').selectOption(sales.owner)
   await detail.locator('[name=status]').selectOption('跟进中')
   await input(page, 'due').fill('2029-10-10T12:00')
   await input(page, 'note').fill('下周回访')
@@ -149,7 +181,7 @@ test('admin workflow, untrusted text, private previews, shared replacement and f
   await expect(detail.locator('article')).toContainText('下周回访')
   await page.getByText('关闭', { exact: true }).click()
   await input(page, 'search').fill(message().company)
-  await page.locator('.filters select[name=owner]').selectOption('sales')
+  await page.locator('.filters select[name=owner]').selectOption(sales.owner)
   await page.getByText('筛选', { exact: true }).click()
   await expect(row).toContainText('sales')
   await page.getByText('媒体管理', { exact: true }).click()
@@ -162,7 +194,7 @@ test('admin workflow, untrusted text, private previews, shared replacement and f
   await page.getByText('手机', { exact: true }).click()
   await expect(page.locator('.frame img').last()).toBeVisible()
   await page.getByText('桌面', { exact: true }).click()
-  await page.screenshot({ path: 'release/media.png', fullPage: true })
+  await page.screenshot({ path: join(reports.screenshots, 'media.png'), fullPage: true })
   expect(hash(await (await request.get(url)).body())).toBe(original)
   async function confirm(text) {
     await input(page, 'rights').fill('测试审批')
@@ -190,7 +222,10 @@ test('admin workflow, untrusted text, private previews, shared replacement and f
   await expect(page.getByText('确认发布', { exact: true })).toBeDisabled()
   await input(page, 'rights').fill('测试审批')
   await input(page, 'confirm').check()
-  await page.locator('input[type=file]').last().setInputFiles('../web/public/images/hero-poster.jpg')
+  await page
+    .locator('input[type=file]')
+    .last()
+    .setInputFiles('../web/public/images/hero-poster.jpg')
   await expect(page.getByRole('heading', { name: '配套海报' })).toBeVisible()
   await expect(input(page, 'rights')).toHaveValue('')
   await expect(input(page, 'confirm')).not.toBeChecked()
@@ -206,9 +241,12 @@ test('admin workflow, untrusted text, private previews, shared replacement and f
   await page.setViewportSize({ width: 360, height: 800 })
   await viewport(page)
   await page.getByText('退出', { exact: true }).click()
-  await expect(input(page, 'password')).toBeVisible()
+  await expect(page.getByRole('button', { name: '使用 IAM 登录' })).toBeVisible()
 })
-test('homepage movie and motion controls, portrait and old site fallback', async ({ page, browser }) => {
+test('homepage movie and motion controls, portrait and old site fallback', async ({
+  page,
+  browser,
+}) => {
   await page.goto(base + '/')
   const video = page.locator('video')
   await expect(video).toHaveJSProperty('muted', true)
@@ -236,7 +274,10 @@ test('homepage movie and motion controls, portrait and old site fallback', async
   const [fallback, origin] = await serve('legacy')
   try {
     await page.goto(origin + '/')
-    await expect(page.locator('a[data-inquiry]').first()).toHaveAttribute('href', 'mailto:sales@scintillar.cn')
+    await expect(page.locator('a[data-inquiry]').first()).toHaveAttribute(
+      'href',
+      'mailto:sales@scintillar.cn',
+    )
     await expect(page.locator('[src="/images/hero-poster.jpg"]')).toBeVisible()
     await page.goto(origin + '/inquiry/')
     await expect(page.locator('form')).toHaveCount(0)
@@ -246,20 +287,23 @@ test('homepage movie and motion controls, portrait and old site fallback', async
   }
 })
 
-test('staff retries, edit conflicts, late responses and session expiry', async ({ page, request }) => {
-  const first = randomUUID()
-  const second = randomUUID()
-  const firstFactor = await enroll(db, 'first', 'staff', first)
-  const nextFactor = await enroll(db, 'next', 'staff', second)
+test('staff retries, edit conflicts, late responses and session expiry', async ({
+  page,
+  request,
+}) => {
+  const first = iam.register('first')
+  const next = iam.register('next')
+  rememberOwner(db, first)
   const response = await request.post(base + '/api/inquiries', {
-    headers: { Origin: base }, data: message(),
+    headers: { Origin: base },
+    data: message(),
   })
   const { reference } = await response.json()
-  db.run("UPDATE inquiries SET owner='first' WHERE ref=?", reference)
+  db.run('UPDATE inquiries SET owner=? WHERE ref=?', first.owner, reference)
   const path = base + '/api/admin/inquiries/' + reference
 
   await page.goto(base + '/admin/')
-  await signIn(page, 'first', first, firstFactor)
+  await signIn(page, first)
   await expect(page.getByRole('button', { name: '媒体管理' })).toHaveCount(0)
   const row = page.locator('button.row')
   await expect(row).toContainText('***')
@@ -268,7 +312,11 @@ test('staff retries, edit conflicts, late responses and session expiry', async (
   await page.getByRole('button', { name: '筛选' }).click()
   await expect(page.locator('.empty')).toBeVisible()
   await page.getByRole('button', { name: '重置' }).click()
-  await page.route(path, route => route.fulfill({ status: 503, body: 'private upstream error' }), { times: 1 })
+  await page.route(
+    path,
+    (route) => route.fulfill({ status: 503, body: 'private upstream error' }),
+    { times: 1 },
+  )
   await row.click()
   const dialog = page.locator('dialog')
   await expect(dialog).toContainText('请求失败')
@@ -286,49 +334,62 @@ test('staff retries, edit conflicts, late responses and session expiry', async (
   await dialog.getByText('保存跟进').click()
   await expect(dialog.locator('article')).toHaveCount(1)
   await expect(input(page, 'due')).toHaveValue('2029-10-10T12:00')
-  expect(db.one('SELECT due FROM inquiries WHERE ref=?', reference).due).toBe(Date.parse('2029-10-10T04:00Z'))
+  expect(db.one('SELECT due FROM inquiries WHERE ref=?', reference).due).toBe(
+    Date.parse('2029-10-10T04:00Z'),
+  )
 
   // Keep one write outstanding while a different member signs in on the same page.
   const delayed = Promise.withResolvers()
   const intercepted = page.waitForRequest(path)
-  const lateResponse = page.waitForResponse(path)
-  await page.route(path, async route => {
-    await delayed.promise
-    await route.fulfill({ status: 401, json: { error: 'unauthorized' } })
-  }, { times: 1 })
+  const lateResponse = Promise.race([
+    page.waitForResponse(path).then((r) => r.status()),
+    page
+      .waitForEvent('requestfailed', { predicate: (r) => r.url() === path })
+      .then(() => 'navigation'),
+  ])
+  await page.route(
+    path,
+    async (route) => {
+      await delayed.promise
+      // A full-page IAM redirect can already have aborted the old document request.
+      if (!route.request().failure())
+        await route.fulfill({ status: 401, json: { error: 'unauthorized' } })
+    },
+    { times: 1 },
+  )
   try {
     await dialog.getByText('保存跟进').click()
     await intercepted
     await dialog.getByText('关闭', { exact: true }).click()
     await page.getByText('退出', { exact: true }).click()
-    await signIn(page, 'next', second, nextFactor)
+    await signIn(page, next)
     await expect(page.locator('.empty')).toBeVisible()
   } finally {
     delayed.resolve()
   }
-  expect((await lateResponse).status()).toBe(401)
+  expect([401, 'navigation']).toContain(await lateResponse)
   const refreshed = page.waitForResponse('**/api/admin/inquiries?*')
   await page.getByText('刷新列表').click()
   expect((await refreshed).status()).toBe(200)
   await expect(page.locator('.account')).toContainText('next')
-  db.run("DELETE FROM sessions WHERE user='next'")
+  next.active = false
   await page.getByText('刷新列表').click()
-  await expect(input(page, 'password')).toBeVisible()
+  await expect(page.getByRole('button', { name: '使用 IAM 登录' })).toBeVisible()
   await expect(page.locator('button.row')).toHaveCount(0)
 })
 
 test('a pending logout blocks sign-in across a concurrent session expiry', async ({ page }) => {
-  const first = randomUUID()
-  const second = randomUUID()
-  const original = await enroll(db, 'leaving', 'staff', first)
-  const replacement = await enroll(db, 'arriving', 'staff', second)
+  const original = iam.register('leaving')
+  const replacement = iam.register('arriving')
   await page.goto(base + '/admin/')
-  await signIn(page, 'leaving', first, original)
+  await signIn(page, original)
   await expect(page.locator('.empty')).toBeVisible()
 
   const url = base + '/api/admin/logout'
   const logout = page.getByRole('button', { name: '退出' })
-  await page.route(url, route => route.fulfill({ status: 503, json: { error: 'unavailable' } }), { times: 1 })
+  await page.route(url, (route) => route.fulfill({ status: 503, json: { error: 'unavailable' } }), {
+    times: 1,
+  })
   await logout.click()
   await expect(page.getByText('退出失败，请重试')).toBeVisible()
   await expect(logout).toBeEnabled()
@@ -336,13 +397,17 @@ test('a pending logout blocks sign-in across a concurrent session expiry', async
   // Revoke the server session now, but deliver its cookie-clearing response later.
   const revoked = Promise.withResolvers()
   const release = Promise.withResolvers()
-  await page.route(url, async route => {
-    const response = await route.fetch()
-    revoked.resolve(response.status())
-    await release.promise
-    await route.fulfill({ response })
-  }, { times: 1 })
-  const login = page.getByRole('button', { name: '登录 →' })
+  await page.route(
+    url,
+    async (route) => {
+      const response = await route.fetch()
+      revoked.resolve(response.status())
+      await release.promise
+      await route.fulfill({ response })
+    },
+    { times: 1 },
+  )
+  const login = page.getByRole('button', { name: '使用 IAM 登录' })
   try {
     await logout.click()
     expect(await revoked.promise).toBe(200)
@@ -354,7 +419,7 @@ test('a pending logout blocks sign-in across a concurrent session expiry', async
     release.resolve()
   }
   await expect(login).toBeEnabled()
-  await signIn(page, 'arriving', second, replacement)
+  await signIn(page, replacement)
   await page.reload()
   await expect(page.locator('.account')).toContainText('arriving')
 })

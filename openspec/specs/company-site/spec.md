@@ -211,21 +211,46 @@ The company website SHALL use 粤ICP备2026217751号-1 as the verified default w
 - **WHEN** PUBLIC_ICP is explicitly blank
 - **THEN** previews may omit the link and a public release fails the existing validation
 
-### Requirement: 可配置的客户服务中心入口
+### Requirement: Customer sign-in through IAM
 
-官网 SHALL 仅在构建时显式配置有效的客户服务中心源后展示“客户登录”链接。链接直达该源根路径，独立于原有四个主导航和业务咨询，不附带网站 URL、查询参数或身份信息。
+官网 SHALL 在构建时使用同一个已验证的 IAM 源生成客户登录链接和公开服务发现信息。六个页面在两种咨询模式下均保留四个主导航和既有咨询操作。官网 MUST NOT 提供公开注册、收集客户凭据或把客户引向员工控制台。
 
-#### Scenario: 默认构建
-- **WHEN** 未配置客户服务中心源或仅配置空白
-- **THEN** 六个页面都不显示登录链接，原有导航、站内表单和邮箱回退行为不变
+#### Scenario: A customer follows the link
+- **WHEN** 配置了有效的 HTTPS 源，或非发布预览明确配置了本机回环 HTTP 源
+- **THEN** 桌面和窄屏导航分别提供一个“客户登录”链接。即使禁用脚本，也能在当前标签页进入配置源的根路径，不附带来源、查询、片段或身份信息
+- **AND** 公开目录如需列出该服务，使用相同的规范化源
 
-#### Scenario: 访问已配置的服务中心
-- **WHEN** 使用 HTTPS 源构建，或在非发布预览中使用明确的本机回环 HTTP 源
-- **THEN** 桌面和窄屏用户均可通过键盘或点击进入业务登录首页，禁用脚本也能使用
+#### Scenario: IAM is not configured
+- **WHEN** 客户 IAM 源为空或未配置
+- **THEN** 六个页面均隐藏客户登录，服务发现省略 IAM，站内咨询和旧版入口保持原有行为
 
-#### Scenario: 拒绝无效配置
-- **WHEN** 配置包含凭据、非根路径、查询、片段、不支持的协议或非回环 HTTP 地址，或在发布模式使用 HTTP
-- **THEN** 构建失败并指明配置项，不在错误信息中回显配置值
+#### Scenario: Invalid configuration
+- **WHEN** 源含凭据、非根路径、查询、片段、不规范的主机或端口，采用非回环 HTTP 或不受支持的协议，或在发布模式使用回环地址或 HTTP
+- **THEN** 页面构建和服务发现配置均拒绝该值，只指出出错的配置项
+
+### Requirement: 按实际开放接口发布服务发现
+
+官网 SHALL 通过匿名 GET 提供 /llms.txt Markdown 索引、/openapi.json OpenAPI 描述和 /.well-known/api-catalog 目录。目录 SHALL 使用 application/linkset+json，每个服务使用绝对 anchor、service-doc、service-desc，外部 IAM 与数据资产服务仅使用可信公开源配置。文档 SHALL 说明访客例外、人员和机器凭据边界，排除内部接口、凭据和业务记录。
+
+#### Scenario: 站内咨询模式
+- **WHEN** 使用站内表单且配置 IAM 与数据资产服务
+- **THEN** 公开索引和目录列出三项服务，本站 OpenAPI 列出发现路径与匿名咨询的来源、字段、限制、权限、响应及错误
+
+#### Scenario: 旧版和未配置的服务
+- **WHEN** 构建旧版站点并未配置外部服务
+- **THEN** 目录只包含本站，文档不声明站内咨询接口，旧版预览不接受该请求
+
+#### Scenario: 不可信配置或请求头
+- **WHEN** 配置非源地址、不安全的外部 HTTP 或发布时的回环地址，或请求带有任意 Host
+- **THEN** 无效配置被拒，文档地址不从请求推导
+
+### Requirement: 接口维护同步与可执行检查
+
+项目 SHALL 明确接口增删改须同步公开描述、索引、目录、相关说明与测试。常规检查 SHALL 核对路由方法、公开权限、响应媒体类型、文档引用和敏感信息。
+
+#### Scenario: 运行例行检查
+- **WHEN** 接口与文档不同步、访问范围改变、链接失效或发现文件混入敏感内容
+- **THEN** 检查失败，要求核查实现和全部发现材料
 
 ### Requirement: 可重复的站点构建验收
 

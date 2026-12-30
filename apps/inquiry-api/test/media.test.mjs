@@ -29,8 +29,12 @@ test('revocation during upload prevents persistence and releases the work direct
     assert.equal((await admin('logout', {})).statusCode, 200)
     yield image.subarray(32)
   }
-  const pending = uploadDraft(member, { ...request, body: Readable.from(interrupted()) })
-  await assert.rejects(uploadDraft(member, { ...request, body: Readable.from(image) }), {
+  const recheck = async () => {
+    if ((await admin('me')).statusCode !== 200)
+      throw Object.assign(Error('denied'), { status: 403 })
+  }
+  const pending = uploadDraft(member, { ...request, body: Readable.from(interrupted()) }, recheck)
+  await assert.rejects(uploadDraft(member, { ...request, body: Readable.from(image) }, recheck), {
     status: 429,
   })
   await assert.rejects(pending, { status: 403 })
@@ -39,7 +43,13 @@ test('revocation during upload prevents persistence and releases the work direct
   assert.equal(db.one("SELECT 1 FROM audit WHERE action='upload'"), undefined)
   const other = await login('another')
   const valid = (await other('me')).json()
-  assert.ok((await uploadDraft(valid, { ...request, body: Readable.from(image) })).id)
+  assert.ok(
+    (
+      await uploadDraft(valid, { ...request, body: Readable.from(image) }, async () =>
+        assert.equal((await other('me')).statusCode, 200),
+      )
+    ).id,
+  )
 })
 test('private drafts, publishing, conflict, pair, rollback, recovery, read-only public ranges', async (t) => {
   const { app, db, opt, dir, login, submit } = context(t)

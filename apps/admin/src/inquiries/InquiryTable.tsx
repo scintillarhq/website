@@ -1,5 +1,5 @@
 import type { InquiryList, InquirySummary } from '../../../contracts/admin'
-import { formatDate } from '../format'
+import { formatDate, staffName } from '../format'
 
 const pageSize = 15
 
@@ -35,7 +35,7 @@ export function InquiryTable({ list, page, onOpen, onPage }: Props) {
           <span>
             <mark>{item.status}</mark>
           </span>
-          <span>{item.owner || '未分配'}</span>
+          <span>{staffName(item.owner || '未分配')}</span>
           <span>{formatDate(item.created)}</span>
           <span className={isOverdue(item) ? 'warning' : ''}>{formatDate(item.due)} ›</span>
         </button>

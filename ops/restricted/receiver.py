@@ -16,11 +16,13 @@ BASE = Path("/opt/scintillar-stage/20261220-8affddff")
 ROOT = BASE.parent / "auto"
 LIMIT = 6 * 1024 * 1024
 PAGES = ("", "about/", "tech/", "products/", "inquiry/", "privacy/")
+DISCOVERY = {"llms.txt": "text/plain", "openapi.json": "application/json",
+             ".well-known/api-catalog": "application/linkset+json"}
 FIXED = {"service/package.json", "service/package-lock.json", "service/.nvmrc",
          "service/dist/store.js", "service/dist/slots.js"}
 REQUIRED = FIXED | {"site/" + p + "index.html" for p in PAGES} | {
     "admin/index.html", "admin/main.js", "admin/main.css", "service/dist/server.js",
-    "service/dist/ops.js", "meta/version.json"}
+    "service/dist/ops.js", "meta/version.json"} | {"site/" + p for p in DISCOVERY}
 EXTRA = re.compile(r"(?:service/dist/[A-Za-z0-9_-]+\.js|site/(?:_astro/[A-Za-z0-9_.-]+\.(?:css|woff2|js)|"
                    r"content-(?:modules|assets)\.mjs|favicon\.(?:ico|svg)|images/hero-atmosphere\.svg|"
                    r"(?:images|videos)/LICENSE\.md))")
@@ -61,15 +63,24 @@ def validate(raw, baseline):
             and meta["schema"] == 3 and meta["slots"] == 11, "mode")
     require(b'/inquiry/?from=home' in files["site/index.html"]
             and b'action="/api/inquiries"' in files["site/inquiry/index.html"], "inquiry")
+    api = json.loads(files["site/openapi.json"], object_pairs_hook=unique)
+    directory = json.loads(files["site/.well-known/api-catalog"], object_pairs_hook=unique)
+    require(files["site/llms.txt"].startswith(b"# ") and api.get("openapi")
+            and "post" in api["paths"]["/api/inquiries"]
+            and all("get" in api["paths"]["/" + path] for path in DISCOVERY)
+            and directory["linkset"], "discovery")
     return commit, run, files
 
 
-def get(port, path, status=200, headers=None):
+def get(port, path, status=200, headers=None, content_type=None):
     client = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
     try:
         client.request("GET", path, headers={"Host": "localhost:" + str(port), **(headers or {})})
         response = client.getresponse()
         require(response.status == status, "http")
+        if content_type:
+            require(response.getheader("Content-Type", "").split(";")[0].strip() == content_type,
+                    "content type")
         return response.read(LIMIT)
     finally:
         client.close()
@@ -79,6 +90,11 @@ def healthy(release):
     require(json.loads(get(14175, "/ready"))["ok"] is True, "ready")
     for page in PAGES:
         require(get(14177, "/" + page) == (release / "site" / page / "index.html").read_bytes(), "site")
+    # A pre-discovery baseline must remain eligible for rollback.
+    if any((release / "site" / path).exists() for path in DISCOVERY):
+        for path, mime in DISCOVERY.items():
+            require(get(14177, "/" + path, content_type=mime) ==
+                    (release / "site" / path).read_bytes(), "discovery")
     require(get(14176, "/admin/main.js") == (release / "admin/main.js").read_bytes(), "admin")
     get(14177, "/admin/", 404)
     get(14177, "/api/admin/me", 404)

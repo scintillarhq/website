@@ -4,11 +4,13 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { runNpm } from './npm.mjs'
 
-const root = mkdtempSync(join(tmpdir(), 'scint-clean-'))
+const sandbox = mkdtempSync(join(tmpdir(), 'scint-clean-'))
+const root = join(sandbox, 'apps')
 function npm(cwd, ...args) {
   runNpm(args, { cwd, stdio: 'inherit' })
 }
 try {
+  mkdirSync(root)
   cpSync('../contracts', join(root, 'contracts'), { recursive: true })
   for (const [name, entries] of Object.entries({
     admin: ['src', 'test', 'index.html', 'tsconfig.json'],
@@ -36,5 +38,5 @@ try {
   execFileSync(process.execPath, ['scripts/sites.mjs', '--test'], { cwd: api, stdio: 'inherit' })
   npm(api, 'run', 'browser')
 } finally {
-  rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+  rmSync(sandbox, { recursive: true, force: true, maxRetries: 5 })
 }

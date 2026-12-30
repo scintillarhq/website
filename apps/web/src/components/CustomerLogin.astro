@@ -9,7 +9,7 @@ const { mobile = false } = Astro.props;
 ---
 
 {iamLogin && (
-  <a class:list={{ mobile }} href={iamLogin} referrerpolicy="no-referrer">客户登录</a>
+  <a class:list={{ mobile }} href={iamLogin} rel="noreferrer" referrerpolicy="no-referrer">客户登录</a>
 )}
 
 <style>

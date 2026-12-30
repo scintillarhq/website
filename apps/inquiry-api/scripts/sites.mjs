@@ -3,6 +3,8 @@ import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFile
 import { dirname, join, relative, resolve } from 'node:path'
 import { runNpm } from './npm.mjs'
 import { slots, verifySlots } from '../dist/slots.js'
+import { discovery } from '../dist/discovery.js'
+import { paths } from './check.mjs'
 
 const web = realpathSync('../web')
 const fixture = process.argv.includes('--test')
@@ -22,6 +24,7 @@ function buildEnvironment(live, settings = {}) {
     PUBLIC_INQUIRY_MODE: live ? 'onsite' : 'legacy',
     PUBLIC_FEISHU_CONTACT_FORM_URL: fixture ? 'https://forms.example.invalid/unused' : ' ',
     PUBLIC_RELEASE: fixture ? 'no' : 'yes',
+    PUBLIC_SITE_ORIGIN: process.env.PUBLIC_SITE_ORIGIN || (fixture ? 'http://localhost:4175' : ''),
     ...(fixture
       ? {
           PUBLIC_APPROVED: 'no',
@@ -51,7 +54,14 @@ function assertReleaseRejected(settings, expected) {
   // Keep intentionally failed builds separate from both deployable outputs.
   const scratch = mkdtempSync(resolve(web, '.inquiry-test-'))
   try {
-    const env = buildEnvironment(true, { ...settings, PUBLIC_RELEASE: 'yes' })
+    // Local IAM previews must not mask the configuration error under test.
+    const env = buildEnvironment(true, {
+      PUBLIC_SITE_ORIGIN: 'https://website.example.org',
+      PUBLIC_IAM_ORIGIN: '',
+      PUBLIC_OBJECTSTORE_ORIGIN: '',
+      ...settings,
+      PUBLIC_RELEASE: 'yes',
+    })
     assert.throws(
       () => compile(scratch, env),
       (error) => expected.test(String(error.stderr) + String(error.stdout)),
@@ -105,18 +115,46 @@ function checkLayout(html, env) {
 
   const footer = html.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1] ?? ''
   const icp = env.PUBLIC_ICP?.trim() ?? '粤ICP备2026217751号-1'
-  const links = [...footer.matchAll(/<a\b[^>]*href="https:\/\/beian\.miit\.gov\.cn\/"[^>]*>([^<]*)<\/a>/g)]
-  assert.deepEqual(links.map((link) => link[1]), icp ? [icp] : [])
+  const links = [
+    ...footer.matchAll(/<a\b[^>]*href="https:\/\/beian\.miit\.gov\.cn\/"[^>]*>([^<]*)<\/a>/g),
+  ]
+  assert.deepEqual(
+    links.map((link) => link[1]),
+    icp ? [icp] : [],
+  )
   if (env.PUBLIC_POLICE_ID?.trim())
-    assert.ok(html.includes('https://beian.mps.gov.cn/#/query/webSearch?code=' + env.PUBLIC_POLICE_ID))
+    assert.ok(
+      html.includes('https://beian.mps.gov.cn/#/query/webSearch?code=' + env.PUBLIC_POLICE_ID),
+    )
   else assert.doesNotMatch(footer, /beian\.mps\.gov\.cn|公网安备/)
   assert.doesNotMatch(html, /feishu\.cn|forms\.example\.invalid|飞书/i)
 }
 
 function buildSite(name, live, settings) {
   const env = buildEnvironment(live, settings)
+  const source = join(web, 'src/pages')
+  assert.deepEqual(
+    paths(source)
+      .map((file) => relative(source, file).replaceAll('\\', '/'))
+      .sort(),
+    [
+      '[...discovery].ts',
+      ...routes.map(([, page]) => (page === 'index' ? 'index.astro' : page + '/index.astro')),
+    ].sort(),
+    'Review new or removed Astro routes against the public discovery contract',
+  )
   const output = resolve('release', name)
   compile(output, env)
+  const documents = discovery({
+    origin: env.PUBLIC_SITE_ORIGIN,
+    publicIAM: env.PUBLIC_IAM_ORIGIN,
+    objectStore: env.PUBLIC_OBJECTSTORE_ORIGIN,
+    release: !fixture,
+    onsite: live,
+    notice: env.PUBLIC_NOTICE_VERSION?.trim() || 'preview',
+  })
+  for (const { path, body } of documents)
+    assert.equal(readFileSync(join(output, path), 'utf8'), body, 'Discovery mismatch ' + path)
   assert(!readdirSync(output).some((file) => /^(chunks$|manifest.*\.mjs$)/.test(file)))
   const pages = {}
   for (const [label, path, actions] of routes) {
@@ -139,6 +177,11 @@ if (fixture) {
     PUBLIC_APPROVED: 'yes',
     PUBLIC_NOTICE_VERSION: 'synthetic-v1',
   }
+  assertReleaseRejected({ ...notice, PUBLIC_SITE_ORIGIN: '' }, /Missing PUBLIC_SITE_ORIGIN/)
+  assertReleaseRejected(
+    { ...notice, PUBLIC_OBJECTSTORE_ORIGIN: 'http://localhost:8789' },
+    /Invalid PUBLIC_OBJECTSTORE_ORIGIN/,
+  )
   assertReleaseRejected(
     { ...notice, PUBLIC_IAM_ORIGIN: 'http://127.0.0.1:8090' },
     /Invalid PUBLIC_IAM_ORIGIN/,

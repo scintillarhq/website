@@ -6,7 +6,7 @@ import ffmpeg from '@ffmpeg-installer/ffmpeg'
 import ffprobe from '@ffprobe-installer/ffprobe'
 import { Store } from '../dist/store.js'
 import { application } from '../dist/app.js'
-import { enroll } from '../dist/accounts.js'
+import { fakeIAM } from './iam.mjs'
 export function message() {
   return {
     id: randomUUID(),
@@ -21,7 +21,10 @@ export function message() {
 }
 export function context(t) {
   const dir = mkdtempSync(join(tmpdir(), 'scint-test-'))
+  const iam = fakeIAM()
+  t.mock.method(globalThis, 'fetch', iam.fetch)
   const opt = {
+    iam: iam.config,
     origin: 'https://site.test',
     notice: 'preview',
     days: 180,
@@ -44,15 +47,34 @@ export function context(t) {
       headers: { origin: opt.origin, ...headers },
     })
   const submit = async (b = message()) => (await request('/api/inquiries', b)).json().reference
-  async function login(name = 'A', role = 'admin') {
-    const password = randomUUID()
-    const factor = await enroll(db, name, role, password)
-    const data = { name, password, code: factor.generate() }
-    const res = await request('/api/admin/login', data)
-    if (res.statusCode !== 200) throw Error('login failed ' + res.body)
-    const headers = { cookie: res.headers['set-cookie'].split(';')[0], 'x-csrf-token': res.json().csrf }
-    const call = (path, body, extra) => request('/api/admin/' + path, body, { ...headers, ...extra })
-    return Object.assign(call, { headers, data, factor })
+
+  async function login(name = 'A', role = 'admin', previous) {
+    const person = typeof name === 'string' ? iam.register(name, role) : name
+    const start = await request('/api/admin/login', {})
+    const callback = new URL(iam.redirect(start.json().url, person))
+    const cookie =
+      start.cookies[0].name +
+      '=' +
+      start.cookies[0].value +
+      (previous ? '; ' + previous.headers.cookie : '')
+    const path = callback.pathname + callback.search
+    const res = await request(path, null, { cookie })
+    if (res.statusCode !== 303) throw Error('login failed ' + res.body)
+    const fresh = res.cookies.find((c) => c.name === '__Host-website')
+    const headers = { cookie: fresh.name + '=' + fresh.value }
+    const call = (path, body, extra) =>
+      request('/api/admin/' + path, body, { ...headers, ...extra })
+    const member = (await call('me')).json()
+    headers['x-csrf-token'] = member.csrf
+    return Object.assign(call, {
+      headers,
+      person,
+      owner: person.owner,
+      member,
+      path,
+      cookie,
+      fresh,
+    })
   }
-  return { dir, opt, db, app, request, submit, login }
+  return { dir, opt, db, app, request, submit, login, iam }
 }

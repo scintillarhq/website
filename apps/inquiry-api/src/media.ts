@@ -50,7 +50,11 @@ async function writeUpload(body: Readable, path: string, expected: number) {
 
 export function createUploader(store: Store, options: Options) {
   let busy = false
-  return async function upload(member: Member, { slot, body, mime, length }: Upload) {
+  return async function upload(
+    member: Member,
+    { slot, body, mime, length }: Upload,
+    reauthorize: () => Promise<void>,
+  ) {
     requireThat(files.includes(slot) && body instanceof Readable, 'slot')
     requireThat(!busy, 'busy', 429)
     const max = sizeLimit(slot)
@@ -65,18 +69,9 @@ export function createUploader(store: Store, options: Options) {
       requireThat(length > 0 && length <= max, 'size', 413)
       await writeUpload(body, path, length)
       const output = await processFile(path, slot, options, mime)
+      // The grant may have changed while the file was being processed.
+      await reauthorize()
       return store.tx(() => {
-        // A session can expire or be revoked while decoding the file.
-        requireThat(
-          store.one(
-            "SELECT 1 FROM users JOIN sessions ON name=user WHERE enabled AND name=? AND role='admin' AND csrf=? AND expires>?",
-            member.name,
-            member.csrf,
-            Date.now(),
-          ),
-          'forbidden',
-          403,
-        )
         const id = saveAsset(store, slot, output.path, member.name, output.meta, options)
         store.audit(member.name, 'upload', id)
         return { id }

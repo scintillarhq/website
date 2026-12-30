@@ -99,23 +99,18 @@ test('consistent online snapshot, replay and fail-closed isolated recovery', asy
 test('session rotation invalidates previous cookie, filters paginate and mask contacts', async (t) => {
   const { login, request, submit, db } = context(t)
   const a = await login()
-  const res = await request(
-    '/api/admin/login',
-    { ...a.data, code: a.factor.generate({ timestamp: Date.now() + 30000 }) },
-    a.headers,
-  )
-  assert.equal(res.statusCode, 200)
+  const replacement = await login(a.person, 'admin', a)
   assert.equal((await a('me')).statusCode, 401)
-  assert.equal(db.all('SELECT * FROM sessions').length, 1)
+  assert.equal(db.all('SELECT * FROM sessions').length, 0)
   for (let i = 0; i < 16; i++) await submit({ ...message(), contact: '13800000000' })
   const r = await request(
     '/api/admin/inquiries?source=scene&page=2',
     {},
-    { cookie: res.headers['set-cookie'].split(';')[0] },
+    { cookie: replacement.headers.cookie },
   )
   assert.equal(r.statusCode, 404)
   const page = await request('/api/admin/inquiries?source=scene&page=2', null, {
-    cookie: res.headers['set-cookie'].split(';')[0],
+    cookie: replacement.headers.cookie,
   })
   assert.equal(page.json().rows.length, 1)
   assert.doesNotMatch(page.body, /13800000000|纯文本/)

@@ -11,7 +11,32 @@ npm run dev -- --background
 
 打开启动命令打印的本地地址。用 `npm run dev -- status` 查询状态，`npm run dev -- logs` 查看日志，`npm run dev -- stop` 停止服务。
 
-站点有六个路由，分别是 `/`、`/products/`、`/tech/`、`/about/`、`/inquiry/` 和 `/privacy/`。首屏视频单独交付，需要预览时将已授权的片源放在 `public/videos/hero.mp4`，不要提交到 Git。
+官网页面包括 `/`、`/products/`、`/tech/`、`/about/`、`/inquiry/` 和 `/privacy/`。首屏视频单独交付，需要预览时将已授权的片源放在 `public/videos/hero.mp4`，不要提交到 Git。
+
+## 客户登录
+
+内部超管先在 IAM 开通客户公司、用户和服务权限。官网只提供前往 IAM 业务登录页的链接，没有自助注册。客户登录后在 IAM 选择已获授权的数据资产服务。员工管理中心仍使用原有入口。
+
+[公开配置](src/config/public-site.ts)在构建时读取。省略或留空 `PUBLIC_IAM_ORIGIN` 时，导航和服务目录同时省略客户入口。启用时只填可信的 HTTPS 源，可带端口，路径只允许根目录。不要填用户信息、查询、片段或回调地址。非发布预览允许以 `localhost`、`127.0.0.1` 或 `[::1]` 为主机的 HTTP 源。发布构建须使用已核准的非回环 HTTPS 源。修改配置后需重新构建，详见[本机联调](#客户登录与本机联调)。
+
+## 服务发现
+
+匿名 GET `/llms.txt` 可查看公开服务索引，`/openapi.json` 描述本站公开 HTTP 接口，`/.well-known/api-catalog` 提供各服务的绝对文档链接。邮箱版没有站内咨询 API。静态预览只提供文档和页面，站内版表单须与同源服务一起运行。
+
+构建时用 `PUBLIC_SITE_ORIGIN` 指定本站源，独立 Astro 本机默认 `http://localhost:4321`。端口改变需显式指定实际来源并重新构建。正式构建须明确指定公开 HTTPS 源。`PUBLIC_IAM_ORIGIN` 和 `PUBLIC_OBJECTSTORE_ORIGIN` 分别填写 IAM 业务域、数据资产服务的公开源，留空的服务从索引和目录中省略。页面链接和公开目录共用客户登录的源校验规则。所有公开地址均不得使用内部管理地址。
+
+以下命令在独立开发副本的 `apps/inquiry-api` 中运行。两项外部服务须在对应端口提供发现文档。常规演练会清空客户入口，因此最后一步为本机联调单独重建站内版。
+
+```sh
+export SITE_ORIGIN=http://localhost:4322 PORT=4322
+export PUBLIC_SITE_ORIGIN="$SITE_ORIGIN" PUBLIC_INQUIRY_MODE=onsite
+export PUBLIC_IAM_ORIGIN=http://127.0.0.1:8091 PUBLIC_OBJECTSTORE_ORIGIN=http://localhost:8789
+npm run build
+npm run sites
+PUBLIC_RELEASE=no npm --prefix ../web run build -- --outDir ../inquiry-api/release/site
+```
+
+按[咨询服务指南](../inquiry-api/README.md)准备演练数据和独立的服务端配置，保留这些公开环境变量启动同源服务。把 IAM 客户端凭据留在服务进程，避免其进入构建环境。
 
 ## 构建和验证
 
@@ -29,8 +54,6 @@ npm run preview -- --background
 
 ## 客户登录与本机联调
 
-[公开配置](src/config/public-site.ts)只在构建时解析。省略 `PUBLIC_IAM_ORIGIN` 或留空时隐藏“客户登录”。启用时填完整 HTTPS 源，可带端口，路径只允许根目录。不要填用户信息、查询串、片段或登录回调。非发布预览也支持以 `localhost`、`127.0.0.1` 或 `[::1]` 为主机的 HTTP 源。更换或撤销入口后重新构建。
-
 使用合成账号和专用测试环境。先按 IAM 的 `docs/deployment.md` 和 ObjectStorage 的 `docs/validation/platform.md` 启动两端。IAM 使用 `http://127.0.0.1:8090`，工作台使用 `http://localhost:8788`。官网在 `apps/web` 安装依赖后可用以下命令启动静态预览。
 
 ```sh
@@ -42,6 +65,24 @@ python3 -m http.server 4321 --bind 127.0.0.1 --directory dist
 
 网页只提供链接。请将 IAM 应用客户端配置留在工作台服务端。发布演练通过独立的 `portal-preview` 目录验证入口，默认站内版和邮箱回退版均不带测试地址。
 
+### 同时验证站内咨询
+
+需要提交表单时，使用[咨询服务的本地环境](../inquiry-api/README.md#从空目录运行)。在无母片的独立检出中用演练片和临时数据目录，按该手册构建、运行 `seed` 并配置员工 IAM。不要覆盖已有版本或使用日常账号。
+
+`npm run sites` 会隔离登录预览。要在同一页验证两个入口，在上述独立检出里从 `apps/web` 运行以下命令，单独重建开发服务器使用的站内目录。
+
+```sh
+PUBLIC_RELEASE=no PUBLIC_INQUIRY_MODE=onsite PUBLIC_SITE_ORIGIN=http://localhost:4175 \
+  PUBLIC_IAM_ORIGIN=http://127.0.0.1:8090 \
+  npm run build -- --outDir ../inquiry-api/release/site
+cd ../inquiry-api
+npm start
+```
+
+打开 `http://localhost:4175/products/`，从业务场景进入咨询并提交合成内容，核对回执编号。从页头进入 IAM 后核对服务入口。另开独立的浏览器上下文访问 `http://localhost:4175/admin/`，使用 IAM 员工测试账号确认只收到一条咨询，列表联系方式已脱敏。保存跟进后重新打开记录。客户和员工分别退出会话。
+
+这一步只用于本机开发，和 4321 端口的工作台脚本分开运行。完成后停止进程，再用 `npm run sites` 恢复默认演练目录。交付前须重新执行完整的发布演练。
+
 ## 样式
 
 [构建配置](astro.config.mjs)通过 PostCSS 依次加载 Tailwind 3 和 Autoprefixer。[全局样式](src/styles/global.css)统一引入 Tailwind 三层，[主题配置](tailwind.config.mjs)定义扫描范围、颜色和字体。
@@ -51,21 +92,3 @@ python3 -m http.server 4321 --bind 127.0.0.1 --directory dist
 SVGO 4.1.0 声明的选择器依赖仍会触发 npm 安全公告。[依赖配置](package.json)将两个版本覆盖限定在这个版本的 SVGO 下。`npm test` 通过 Astro 的 SVG 优化器检查选择器匹配和样式内联，发布演练也会运行这项测试。
 
 升级 Astro 或 SVGO 时先尝试移除覆盖，刷新锁文件并重跑 `npm ci`、`npm audit`、`npm test` 和发布演练。上游依赖已修复且验证通过时即可删除覆盖。
-
-### 同时验证站内咨询
-
-需要提交表单时，使用[咨询服务的本地环境](../inquiry-api/README.md#从空目录运行)。在无母片的独立检出中用演练片和临时数据目录，按该手册执行构建、`seed` 和 `add`。不要覆盖已有版本或使用日常账号。
-
-`npm run sites` 会隔离登录预览。要在同一页验证两个入口，在上述独立检出里从 `apps/web` 运行以下命令，单独重建开发服务器使用的站内目录。
-
-```sh
-PUBLIC_RELEASE=no PUBLIC_INQUIRY_MODE=onsite \
-  PUBLIC_IAM_ORIGIN=http://127.0.0.1:8090 \
-  npm run build -- --outDir ../inquiry-api/release/site
-cd ../inquiry-api
-npm start
-```
-
-打开 `http://localhost:4175/products/`，从业务场景进入咨询并提交合成内容，核对回执编号。从页头进入 IAM 后核对服务入口。另开独立的浏览器上下文访问 `http://localhost:4175/admin/`，使用本地后台账号确认只收到一条咨询，列表联系方式已脱敏。保存跟进后重新打开记录。客户登录和后台登录分别退出。
-
-这一步只用于本机开发，和 4321 端口的工作台脚本分开运行。完成后停止进程，再用 `npm run sites` 恢复默认演练目录。交付前须重新执行完整的发布演练。

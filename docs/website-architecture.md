@@ -1,6 +1,6 @@
 # Scintillar 官网技术设计
 
-本文以 [`28cb515`](https://github.com/scintillarhq/website/tree/28cb51532945a88b60981a1099a8aa6f939b48a3) 的实现为准，描述仓库提供的能力。受限站自动交付和公网生产上线各有独立的验收流程。示例使用合成数据，图表采用 Mermaid。
+本文描述官网、咨询服务和员工管理中心。受限站自动交付和公网生产上线各有独立的验收流程。示例使用合成数据，图表采用 Mermaid。
 
 **一条咨询怎样到达跟进人手中？** 访客从产品页进入站内表单并提交。服务将咨询写入 SQLite，返回咨询编号。新咨询处于「待处理」状态，负责人为空。管理员在收件箱分派后，业务成员才能看到分给自己的咨询并追加跟进记录。当前没有自动通知，团队需要主动查看收件箱。
 
@@ -33,7 +33,7 @@ flowchart TB
 | 访客 | 六个官网页面 | 浏览公司与产品，选择邮箱联系或在站内版提交咨询。编号用于后续沟通，没有公开查单接口 |
 | 业务成员 `staff` | `/admin/` | 查看、筛选、跟进分配给自己的咨询，不能转派 |
 | 管理员 `admin` | `/admin/` | 查看全部咨询、分派或取消分派，管理媒体草稿、发布与整站媒体回退 |
-| 运维人员 | 主机上的 `ops` 命令 | 初始化素材、开通和停用账号、历史导入、删除、备份、隔离恢复。运维权限独立于网页角色 |
+| 运维人员 | 主机上的 `ops` 命令 | 初始化素材、历史导入、删除、备份、隔离恢复。运维权限独立于网页角色 |
 
 ### 代码和运行边界
 
@@ -49,6 +49,12 @@ flowchart TB
 - **本地联调**使用 `http://localhost:端口`。[预览路由](../apps/inquiry-api/src/preview.ts)同时提供站内版页面、管理端、活动媒体和 API。
 - **受限站**分开访客和管理入口。[主机验收](../ops/restricted/receiver.py)要求访客入口访问 `/admin/` 和 `/api/admin/me` 均返回 404，管理入口未登录访问 `/api/admin/me` 返回 401。
 - **独立部署方案**由 Nginx 提供静态页、受限的管理端和白名单内的活动媒体，只将 `/api/` 反向代理给服务。`/ready` 只供回环地址检查，禁止对外转发。
+
+## 公共服务发现
+
+Astro 构建和本机 Fastify 预览共用[发现文档生成器](../apps/inquiry-api/src/discovery.ts)。匿名读取 `/llms.txt` 查看说明，读取 `/.well-known/api-catalog` 获取本站及已配置的 IAM、数据资产服务的文档地址。每项服务维护自己的 `/openapi.json`。公开地址来自构建和运行配置，禁止使用请求的 Host 或转发头推导。
+
+本站 OpenAPI 覆盖这三个文档入口及站内版的匿名咨询，邮箱版关闭咨询 API。六个页面与已发布媒体属于公开静态内容。管理入口、会话与授权、私有业务和回环健康检查仅在内部清单维护。参见[配置和检查](../apps/inquiry-api/README.md#公开发现)。
 
 ## 官网浏览
 
@@ -95,8 +101,8 @@ sequenceDiagram
 下文按 HTTP 方法和路径列出业务接口。除媒体文件流外，请求体与响应体使用 JSON，成功时返回 200。类型表达式中 `?` 表示字段可省略，`null` 表示显式空值。时间戳均为 Unix 毫秒，管理界面按北京时间显示和录入，媒体时长单独使用秒。
 
 - [Fastify](../apps/inquiry-api/src/app.ts) 默认请求体上限为 16 KiB。API 设置 `Cache-Control: no-store`。写请求的 `Origin` 必须与 `SITE_ORIGIN` 完全一致。
-- 访客提交和登录无需已有会话。其余后台请求携带会话 Cookie，后台写入另需 `X-CSRF-Token`，取值为登录或恢复会话返回的 `csrf`。
-- [服务端限流](../apps/inquiry-api/src/auth.ts)按进程内 60 秒窗口计数。访客提交每 IP 20 次，登录每 IP 8 次、每账号 6 次。登录验证和媒体上传各自只允许一个任务同时执行。
+- 访客提交和登录无需已有会话。其余后台请求携带会话 Cookie，后台写入另需 `X-CSRF-Token`，取值为查询会话返回的 `csrf`。
+- [服务端限流](../apps/inquiry-api/src/auth.ts)按进程内 60 秒窗口计数。访客提交每 IP 20 次，登录每 IP 8 次，员工凭据由 IAM 校验。媒体上传只允许一个任务同时执行。
 
 | 容易混淆的字段 | 由谁生成 | 使用范围 |
 | --- | --- | --- |
@@ -178,42 +184,31 @@ const inquiry = {
 
 ## 登录与会话
 
-| 接口 | 请求 | 成功结果 |
-| --- | --- | --- |
-| `POST /api/admin/login` | `{name: string, password: string, code: string}`，账号最多 40，密码最多 256，动态码为六位数字字符串 | 设置 Cookie，返回 `Member` |
-| `GET /api/admin/me` | 会话 Cookie | `Member = {name: string, role: "admin" \| "staff", csrf: string}` |
-| `POST /api/admin/logout` | `{}`，附 Cookie 和 CSRF 请求头 | 删除当前会话、清除 Cookie，返回 `{"ok":true}` |
+官网客户入口打开 IAM 业务登录页，只有内部超管预先开通的客户可使用相应服务。员工通过受限的管理入口使用 IAM 内部业务账号。具体配置和动作见[员工登录与权限](../apps/inquiry-api/README.md#员工登录与权限)。
 
 ### 用例三　打开管理中心并登录
 
 ```mermaid
 sequenceDiagram
     participant A as 管理中心
-    participant S as 会话服务
-    participant D as SQLite
+    participant S as 官网服务
+    participant I as IAM 业务域
+    A->>S: POST /api/admin/login，空对象与 Origin
+    S-->>A: 一次性登录 Cookie、授权地址
+    A->>I: 登录并完成第二因子
+    I-->>A: 跳转到固定回调
+    A->>S: GET /api/admin/callback，code 与 state
+    S->>I: 交换授权码，绑定平台、应用、内部主体和上下文
+    S-->>A: 设置 HttpOnly 会话 Cookie，跳回 /admin/
     A->>S: GET /api/admin/me
-    S->>D: 查会话、有效期和账号状态
-    alt 会话有效
-        S-->>A: 200 Member
-    else 无有效会话
-        S-->>A: 401 unauthorized
-        A->>S: POST /api/admin/login
-        S->>S: 校验密码和动态码
-        S->>D: 检查动态码计数，成功时轮换会话
-        alt 校验失败或动态码已使用
-            S-->>A: 401 login
-        else 登录成功
-            S-->>A: 200 Member 和 Set-Cookie
-        end
-    end
-    opt 已登录成员选择退出
-        A->>S: POST /api/admin/logout，附令牌
-        S->>D: 删除会话并写入审计
-        S-->>A: 200 ok，清除 Cookie
-    end
+    S->>I: 在线核验会话、资源和动作
+    S-->>A: name、role、canUpdate、canMedia 和 csrf
+    A->>S: POST /api/admin/logout，附 Origin 和 CSRF
+    S->>I: 撤销本次登录
+    S-->>A: 清除 Cookie
 ```
 
-[账号服务](../apps/inquiry-api/src/accounts.ts)校验 scrypt 密码摘要和 TOTP 动态码，同一账号已接受的时间步不能重用。成功登录时清理请求携带的旧会话及过期会话，只将会话标识的摘要存入 `sessions.id`。服务端有效期为 8 小时。HTTPS 使用带 `Secure` 的 `__Host-staff`，本地 HTTP 使用 `staff-local`，两者均为 `HttpOnly`、`SameSite=Strict`、`Path=/`。停用账号会撤销该账号的全部会话。
+后台业务仅接受本站会话 Cookie，线上为 `__Host-website`，回环开发为 `website-local`。服务端逐次向 IAM 请求授权，权限变化、账号停用或主库异常时不从本地取得放行结果。浏览器无法取得 IAM 令牌。现有咨询归属、版本检查和媒体发布条件仍单独生效。
 
 ## 分派与跟进
 
@@ -257,13 +252,13 @@ type InquiryDetail = Inquiry & {
 }
 ```
 
-- 列表只返回联系方式首字符加 `***` 的 `masked`。`owners` 对管理员列出启用成员，对业务成员只列自己。`sources` 将来源键映射到显示名，另含 `import`。
+- 列表只返回联系方式首字符加 `***` 的 `masked`。`owners` 对管理员列出首次登录过的 IAM 负责人标识，对业务成员只列自己。`sources` 将来源键映射到显示名，另含 `import`。
 - 详情包含原始联系方式和留言，`history` 按时间从新到旧返回每次跟进后的状态、归属和到期时间。导入记录可带原始来源和批次。
-- `status` 是业务状态。`state`、`attempt`、`next` 来自历史通知表，通常为空。兼容路由 `POST /api/admin/inquiries/{ref}/retry` 对有权访问该记录的管理员返回 `409 notifications_disabled`，对业务成员返回 404。
+- `status` 是业务状态。`state`、`attempt`、`next` 来自历史通知表，通常为空。兼容路由 `POST /api/admin/inquiries/{ref}/retry` 对有权访问该记录的管理员返回 `409 notifications_disabled`，对业务成员返回 403。
 
 ### 用例四　分派咨询并处理并发修改
 
-`POST /api/admin/inquiries/{ref}` 接收下列跟进请求。示例假设存在已启用的成员 `sales-demo`。
+`POST /api/admin/inquiries/{ref}` 接收下列跟进请求。示例假设从列表的 owners 中取得一个负责人标识，以 sales-demo 代指。
 
 ```json
 {
@@ -275,7 +270,7 @@ type InquiryDetail = Inquiry & {
 }
 ```
 
-`version` 必须等于刚读取的记录版本。`status` 可在五种状态间调整，允许重新打开已归档记录。`owner` 为启用的成员名或 `null`，`due` 为正整数毫秒或 `null`，`note` 可空且最多 2000 字符。**省略 `owner` 或 `due` 会按清空处理**，业务成员必须传回原负责人，只有管理员可以改派。
+`version` 必须等于刚读取的记录版本。`status` 可在五种状态间调整，允许重新打开已归档记录。`owner` 为列表中的 IAM 负责人标识或 `null`，`due` 为正整数毫秒或 `null`，`note` 可空且最多 2000 字符。**省略 `owner` 或 `due` 会按清空处理**，业务成员必须传回原负责人，只有管理员可以改派。
 
 ```mermaid
 sequenceDiagram
@@ -404,7 +399,7 @@ sequenceDiagram
 
 | 表 | 标识与关联 | 保存的内容 |
 | --- | --- | --- |
-| `users`、`sessions` | `users.name` 对应多个 `sessions.user` | 角色、账号状态、登录校验材料，以及会话摘要、CSRF 令牌和过期时间 |
+| `users`、`sessions` | `users.name` 对应多个 `sessions.user` | 保留历史字段，停用账号行用于负责人外键，旧会话和角色不再用于授权 |
 | `inquiries` | 主键 `ref`，`request` 唯一，`owner` 可空并关联成员 | 提交指纹、联系信息、入口、告知和同意时间、当前跟进状态与记录版本 |
 | `events` | 每条咨询可有多行，按 `ref` 关联 | 操作人、时间、备注及当时的 `status/owner/due` |
 | `imports`、`delivery` | 每条咨询在各表最多一行 | 历史来源映射、导入批次及旧通知状态 |
@@ -418,8 +413,6 @@ sequenceDiagram
 | 命令和参数 | 结果与影响 |
 | --- | --- |
 | `seed 素材根 授权依据` | `{version}`。首次验证并原样纳入全部 11 项素材，初始化删除日志。已有活动版本时只核验，不覆盖 |
-| `add 成员 角色 TOTP配置文件` | `{enrolled:true}`。密码经管道输入，TOTP 配置单独写入新文件，无默认成员 |
-| `disable 成员` | `{disabled:true}`。停用该成员并撤销其全部会话 |
 | `preview-import 表ID CSV文件`、`import 表ID CSV文件` | 返回导入报告。前者只读预检，后者用事务写入有效新行 |
 | `erase 咨询编号`、`expire` | `{erased:1}` 或 `{expired:数量}`。按编号删除或清理自提交起已达保留期限的数据，定期清理需要外部调度 |
 | `backup 新目录` | `{version, counts}`。在线生成一致快照和去重后的私有素材副本 |

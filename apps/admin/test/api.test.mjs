@@ -1,8 +1,23 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createAdminApi, errorMessage, previewUrl, restoreMember } from '../src/api.ts'
+import { createAdminApi, errorMessage, login, previewUrl, restoreMember } from '../src/api.ts'
 
-const member = { name: 'operator', role: 'admin', csrf: 'fixture' }
+const member = { name: 'operator', role: 'admin', csrf: 'fixture', canMedia: true, canUpdate: false }
+
+test('staff sign-in requests an IAM redirect and preserves independent permissions', async (t) => {
+  const url = 'https://iam.example.org/'
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ url }))
+  assert.deepEqual(await login(), { url })
+  const [path, request] = fetch.mock.calls[0].arguments
+  assert.equal(path, '/api/admin/login')
+  assert.equal(request.method, 'POST')
+  assert.deepEqual(JSON.parse(request.body), {})
+  for (const canMedia of [true, false]) {
+    const api = createAdminApi({ ...member, canMedia, canUpdate: !canMedia }, () => {})
+    assert.equal(api.canMedia, canMedia)
+    assert.equal(api.canUpdate, !canMedia)
+  }
+})
 
 test('inquiry requests keep the selected view, page and cancellation scope', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ items: [] }))
