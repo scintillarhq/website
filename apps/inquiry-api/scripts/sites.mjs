@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
+import { runNpm } from './npm.mjs'
 import { slots, verifySlots } from '../dist/slots.js'
 
 const web = realpathSync('../web')
@@ -29,6 +29,7 @@ function buildEnvironment(live, settings = {}) {
           PUBLIC_RETENTION_DAYS: '180',
           PUBLIC_ICP: undefined,
           PUBLIC_POLICE_ID: ' ',
+          PUBLIC_IAM_ORIGIN: ' ',
         }
       : {}),
     ...settings,
@@ -39,8 +40,7 @@ function buildEnvironment(live, settings = {}) {
 }
 
 function runWeb(args, env, stdio = 'pipe') {
-  // Reuse npm's CLI so Astro's package layout and platform-specific shell wrappers don't matter.
-  execFileSync(process.execPath, [process.env.npm_execpath, ...args], { cwd: web, env, stdio })
+  runNpm(args, { cwd: web, env, stdio })
 }
 
 function compile(output, env) {
@@ -90,8 +90,19 @@ function checkForm(html, path, live) {
   assert.ok(form.includes('href="/privacy/"'), 'Missing privacy policy link in the inquiry form')
 }
 
+function checkLogin(html, origin) {
+  const login = [...html.matchAll(/<a\b([^>]*)>\s*客户登录\s*<\/a>/g)]
+  assert.equal(login.length, origin ? 2 : 0)
+  for (const [, attributes] of login) {
+    assert.ok(attributes.includes('href="' + new URL(origin).origin + '/"'))
+    assert.ok(attributes.includes('referrerpolicy="no-referrer"'))
+  }
+}
+
 function checkLayout(html, env) {
   for (const title of ['首页', '智能体', '关于我们', '联系我们']) assert.ok(html.includes(title))
+  checkLogin(html, env.PUBLIC_IAM_ORIGIN?.trim())
+
   const footer = html.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1] ?? ''
   const icp = env.PUBLIC_ICP?.trim() ?? '粤ICP备2026217751号-1'
   const links = [...footer.matchAll(/<a\b[^>]*href="https:\/\/beian\.miit\.gov\.cn\/"[^>]*>([^<]*)<\/a>/g)]
@@ -102,8 +113,8 @@ function checkLayout(html, env) {
   assert.doesNotMatch(html, /feishu\.cn|forms\.example\.invalid|飞书/i)
 }
 
-function buildSite(name, live) {
-  const env = buildEnvironment(live)
+function buildSite(name, live, settings) {
+  const env = buildEnvironment(live, settings)
   const output = resolve('release', name)
   compile(output, env)
   assert(!readdirSync(output).some((file) => /^(chunks$|manifest.*\.mjs$)/.test(file)))
@@ -128,6 +139,10 @@ if (fixture) {
     PUBLIC_APPROVED: 'yes',
     PUBLIC_NOTICE_VERSION: 'synthetic-v1',
   }
+  assertReleaseRejected(
+    { ...notice, PUBLIC_IAM_ORIGIN: 'http://127.0.0.1:8090' },
+    /Invalid PUBLIC_IAM_ORIGIN/,
+  )
   for (const invalid of [
     { PUBLIC_APPROVED: 'no' },
     { PUBLIC_NOTICE_VERSION: 'preview' },
@@ -135,6 +150,8 @@ if (fixture) {
   ]) {
     assertReleaseRejected({ ...notice, ...invalid }, /Missing approved notice and retention/)
   }
+  // Separate from both deliverable sites and excluded from the package.
+  buildSite('portal-preview', true, { PUBLIC_IAM_ORIGIN: 'http://127.0.0.1:8090' })
 }
 buildSite('legacy', false)
 buildSite('site', true)

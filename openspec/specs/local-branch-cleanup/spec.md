@@ -31,3 +31,15 @@ The macOS cleaner SHALL run at user login and at five-minute intervals in the co
 #### Scenario: Periodic cleanup
 - **WHEN** the installed user task runs again after an eligible branch has been deleted
 - **THEN** the repeated run makes no further branch deletion and does not push to any remote
+
+### Requirement: Portable local reference transactions
+
+Local verification SHALL apply the same guarded branch transaction on hosts with LF and CRLF line endings when Git supports the required reference checks. All checks and the removal must succeed or fail together.
+
+#### Scenario: Eligible branch on either platform
+- **WHEN** the cleaner applies a verified squash merge in an isolated repository
+- **THEN** Git accepts the transaction on both platforms, the matching topic branch is removed and the current checkout and its edits are preserved
+
+#### Scenario: A tracking branch reappears
+- **WHEN** the remote tracking reference for a candidate reappears between the final inspection and the transaction
+- **THEN** Git rejects the transaction and the local branch and its upstream configuration remain intact

@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -14,6 +15,16 @@ def git(*args):
     ).stdout.strip()
 
 
+class GitInputTest(unittest.TestCase):
+    def test_reference_commands_use_utf8_and_lf(self):
+        commands = "symref-verify HEAD refs/heads/主题\nverify refs/remotes/origin/topic\n"
+        received = cleanup.run(
+            sys.executable, "-I", "-c",
+            "import sys; print(sys.stdin.buffer.read().hex())", data=commands,
+        )
+        self.assertEqual(bytes.fromhex(received), commands.encode("utf-8"))
+
+
 class CleanupTest(unittest.TestCase):
     topic = "codex/example"
 
@@ -25,7 +36,7 @@ class CleanupTest(unittest.TestCase):
         os.chdir(root)
         self.start_patch(mock.patch.dict(os.environ, {
             "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_ALLOW_PROTOCOL": "file",
+            "GIT_ALLOW_PROTOCOL": "file", "GIT_CONFIG_COUNT": "0",
         }))
         remote = str(root / "remote.git")
         git("init", "--bare", "--initial-branch=master", remote)
@@ -124,6 +135,21 @@ class CleanupTest(unittest.TestCase):
         with mock.patch.object(cleanup, "git", moved), self.assertRaises(subprocess.CalledProcessError):
             cleanup.clean(apply=True)
         self.assertEqual(git("rev-parse", self.topic), self.master)
+
+    def test_tracking_ref_returns_after_last_check(self):
+        original = cleanup.git
+        tracking = "refs/remotes/origin/" + self.topic
+
+        def restored(*args, **kwargs):
+            if args[0] == "update-ref":
+                git("update-ref", tracking, self.tip)
+            return original(*args, **kwargs)
+
+        with mock.patch.object(cleanup, "git", restored):
+            with self.assertRaises(subprocess.CalledProcessError):
+                cleanup.clean(apply=True)
+        self.assertEqual(git("rev-parse", self.topic), self.tip)
+        self.assertEqual(git("rev-parse", "--symbolic-full-name", self.topic + "@{u}"), tracking)
 
     def test_checkout_after_last_check(self):
         original = cleanup.git

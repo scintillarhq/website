@@ -17,11 +17,14 @@ MASTER = "refs/remotes/origin/master"
 
 
 def run(*args, data=None):
-    return subprocess.run(
-        args, input=data, text=True, capture_output=True, check=True, timeout=45,
+    # Text mode converts LF to CRLF on Windows. Git's update-ref rejects the CR.
+    stdin = data.encode("utf-8") if data is not None else None
+    result = subprocess.run(
+        args, input=stdin, capture_output=True, check=True, timeout=45,
         env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GH_PROMPT_DISABLED": "1",
              "GIT_NO_REPLACE_OBJECTS": "1"},
-    ).stdout.rstrip("\n")
+    )
+    return result.stdout.decode("utf-8").replace("\r\n", "\n").rstrip("\n")
 
 
 def git(*args, **kwargs):

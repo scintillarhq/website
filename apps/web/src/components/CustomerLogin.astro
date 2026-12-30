@@ -1,0 +1,37 @@
+---
+import { iamLogin } from '../site';
+
+interface Props {
+  mobile?: boolean;
+}
+
+const { mobile = false } = Astro.props;
+---
+
+{iamLogin && (
+  <a class:list={{ mobile }} href={iamLogin} referrerpolicy="no-referrer">客户登录</a>
+)}
+
+<style>
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 6px;
+    font-size: .9rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  a:hover { text-decoration: underline; text-underline-offset: .35em; }
+  @media (max-width: 900px) {
+    a { display: none; }
+    a.mobile {
+      display: flex;
+      min-height: 56px;
+      padding-inline: 0;
+      font-size: .97rem;
+      letter-spacing: .035em;
+      border-top: 1px solid var(--line);
+    }
+  }
+</style>
