@@ -22,6 +22,17 @@ export function publicOrigin(name: string, input: string | undefined, release: b
     host === '[::1]'
   if ((release && loopback) || (url.protocol === 'http:' && !loopback))
     throw Error('Invalid ' + name)
+  if (name === 'PUBLIC_IAM_ORIGIN') {
+    // The browser and discovery catalog use the same explicit authority.
+    // URL normalization alone would silently change abbreviated IPs or ports.
+    const authority = value.slice(value.indexOf('//') + 2).replace(/\/$/, '').toLowerCase()
+    const defaultPort = url.protocol === 'https:' ? '443' : '80'
+    const canonical =
+      authority === url.host || (!url.port && authority === url.hostname + ':' + defaultPort)
+    const preview = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    if (!canonical || url.port === '0' || (url.protocol === 'http:' && !preview))
+      throw Error('Invalid ' + name)
+  }
   return url.origin
 }
 

@@ -5,15 +5,18 @@ import { hash } from '../dist/store.js'
 import { slots, files } from '../dist/slots.js'
 import { paths, verify } from './check.mjs'
 import { reports } from './reports.mjs'
+import { runNpm } from './npm.mjs'
+
 const prod = process.argv.includes('--production')
 const engine = readFileSync('.nvmrc', 'utf8').trim()
 if (process.versions.node !== engine) throw Error('Use Node ' + engine)
 const target = 'release'
 mkdirSync(reports.tests, { recursive: true })
-function run(args, report) {
-  const options = { windowsHide: true, stdio: report ? 'pipe' : 'inherit', encoding: 'utf8' }
+mkdirSync(target, { recursive: true })
+
+function check(args, report) {
   try {
-    const output = execFileSync(process.execPath, args, options)
+    const output = runNpm(args, { stdio: report ? 'pipe' : 'inherit', encoding: 'utf8' })
     if (report) {
       writeFileSync(join(reports.tests, report), output)
       console.log('Passed ' + report)
@@ -22,15 +25,28 @@ function run(args, report) {
     throw Error('Review failed step ' + (report || args.at(-1)))
   }
 }
-run([process.env.npm_execpath, 'run', 'check'])
-run([process.env.npm_execpath, 'test'], 'results.txt')
-run(['scripts/sites.mjs', '--test'])
-run([process.env.npm_execpath, 'run', 'browser'], 'browser.txt')
+
+function buildSites(...args) {
+  try {
+    execFileSync(process.execPath, ['scripts/sites.mjs', ...args], {
+      windowsHide: true,
+      stdio: 'inherit',
+    })
+  } catch {
+    throw Error('Review failed step sites')
+  }
+}
+
+check(['run', 'check'])
+check(['test'], 'results.txt')
+buildSites('--test')
+check(['run', 'browser'], 'browser.txt')
 verify()
 if (prod) {
-  run(['scripts/sites.mjs'])
+  buildSites()
   verify()
 }
+
 const json = (data) => JSON.stringify(data, null, 2) + '\n'
 const material = files.map((file) => {
   const content = readFileSync('../web/public/' + file)

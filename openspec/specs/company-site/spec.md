@@ -213,24 +213,20 @@ The company website SHALL use 粤ICP备2026217751号-1 as the verified default w
 
 ### Requirement: Customer sign-in through IAM
 
-When an IAM origin is configured, every website page in both inquiry modes SHALL offer a separate 客户登录 link on desktop and in the mobile menu. The website MUST retain its four primary destinations and inquiry actions, and MUST NOT offer public registration, collect customer credentials or link customers to the staff console.
+官网 SHALL 在构建时使用同一个已验证的 IAM 源生成客户登录链接和公开服务发现信息。六个页面在两种咨询模式下均保留四个主导航和既有咨询操作。官网 MUST NOT 提供公开注册、收集客户凭据或把客户引向员工控制台。
 
 #### Scenario: A customer follows the link
-
-- **WHEN** a visitor activates 客户登录 with a pointer or keyboard, including from a page with query parameters
-- **THEN** the browser opens the configured IAM root path in the same tab without query parameters, fragments or referrer
-- **AND** the link remains usable without JavaScript
+- **WHEN** 配置了有效的 HTTPS 源，或非发布预览明确配置了本机回环 HTTP 源
+- **THEN** 桌面和窄屏导航分别提供一个“客户登录”链接。即使禁用脚本，也能在当前标签页进入配置源的根路径，不附带来源、查询、片段或身份信息
+- **AND** 公开目录如需列出该服务，使用相同的规范化源
 
 #### Scenario: IAM is not configured
-
-- **WHEN** the IAM origin is unset or blank
-- **THEN** the existing site builds without a customer login link
+- **WHEN** 客户 IAM 源为空或未配置
+- **THEN** 六个页面均隐藏客户登录，服务发现省略 IAM，站内咨询和旧版入口保持原有行为
 
 #### Scenario: Invalid configuration
-
-- **WHEN** the origin contains credentials, a non-root path, query, fragment or an unsupported scheme
-- **THEN** the build fails without printing the configured value
-- **AND** HTTP is allowed only for local loopback previews and public releases require a non-local HTTPS origin
+- **WHEN** 源含凭据、非根路径、查询、片段、不规范的主机或端口，采用非回环 HTTP 或不受支持的协议，或在发布模式使用回环地址或 HTTP
+- **THEN** 页面构建和服务发现配置均拒绝该值，只指出出错的配置项
 
 ### Requirement: 按实际开放接口发布服务发现
 
@@ -255,3 +251,11 @@ When an IAM origin is configured, every website page in both inquiry modes SHALL
 #### Scenario: 运行例行检查
 - **WHEN** 接口与文档不同步、访问范围改变、链接失效或发现文件混入敏感内容
 - **THEN** 检查失败，要求核查实现和全部发现材料
+
+### Requirement: 可重复的站点构建验收
+
+站点本地验收 SHALL 使用当前 Node 和 npm 工具链调用子项目脚本。嵌套命令应保留用户工具查找顺序，并避免在 Windows 下重复叠加同一组项目命令目录。
+
+#### Scenario: 从深目录运行发布演练
+- **WHEN** 在已按锁文件安装依赖、工具路径可正常使用的 Windows 工作区启动演练
+- **THEN** 子命令可使用项目内安装的工具，运行类型、单测、双站、浏览器与制品检查，任一失败须停止打包

@@ -11,7 +11,7 @@
 | 咨询收件与导入 | [inbox.ts](src/inbox.ts) 与 [import.ts](src/import.ts) 共用 [inquiry-fields.ts](src/inquiry-fields.ts) 中的输入规则。字段顺序参与历史去重，修改前需验证旧记录重试 |
 | 咨询跟进 | [inquiry-routes.ts](src/inquiry-routes.ts) 适配 HTTP。[inquiry-list.ts](src/inquiry-list.ts) 先限定可见范围再统计和筛选。[inquiry-record.ts](src/inquiry-record.ts) 核对归属、详情字段和写入版本 |
 | 媒体 | [media-routes.ts](src/media-routes.ts) 负责 HTTP，[media.ts](src/media.ts) 管理上传临时目录和会话复核，[media-processing.ts](src/media-processing.ts) 解析与转换文件，[assets.ts](src/assets.ts) 保存私有资源，[library.ts](src/library.ts) 管理版本和发布指针 |
-| 管理中心 | [App.tsx](../admin/src/App.tsx) 管理登录、导航和会话切换。[api.ts](../admin/src/api.ts) 封装同源请求和错误提示。[inquiries](../admin/src/inquiries/) 与 [media](../admin/src/media/) 分别持有各自的表单和预览状态 |
+| [管理中心](../admin/README.md) | [App.tsx](../admin/src/App.tsx) 管理页面和会话。[api.ts](../admin/src/api.ts) 组装分业务的操作，[http.ts](../admin/src/http.ts) 负责同源请求、取消和错误提示 |
 | 数据与恢复 | [store.ts](src/store.ts) 管理 SQLite 连接和事务，[recovery.ts](src/recovery.ts) 管理删除日志、备份与隔离恢复 |
 
 新增响应字段时，同步核对明确列出的查询字段、[共享声明](../contracts/admin.d.ts)和[接口测试](test/contracts.test.mjs)。声明只用 `import type` 引入。服务端仍须验证外部输入、权限和数据范围，后台列表只能使用脱敏摘要。不要从后台导入服务端运行代码。
@@ -34,8 +34,11 @@ npm run browser
 
 - `npm run build` 生成服务端 dist 和独立的 ../admin/dist。测试使用开发依赖提供的 FFmpeg、FFprobe 和本地隔离库。浏览器测试使用临时库和合成成员。
 - `npm run clean-test` 在新的系统临时目录复刻三套源码与锁文件，安装、检查、测试并销毁临时目录。需 npm 仓库可用或已有缓存。非 macOS 环境未设置独立浏览器路径时，使用 `BROWSER_CHANNEL` 指定的通道，默认是云端使用的 `chrome`。
-- `npm run sites` 构建站内预览和邮箱回退站，始终使用演练配置。单独构建默认使用邮箱。
+- `npm run check` 检查服务和管理端的类型，并运行[管理端请求测试](../admin/test/api.test.mjs)。
+- `npm run sites` 使用隔离的演练配置构建站内预览、邮箱回退站及单独的客户登录测试页。浏览器用例仅在测试时模拟登录落点，正式交付清单排除 `portal-preview`。需要从同一站内版提交表单并跳转至本机 IAM 时，按[同步验证两个入口](../web/README.md#同时验证站内咨询)单独构建开发目录。
 - 本地预览先按下方的 seed 初始化，并配置 IAM，然后 `npm start`，打开 http://localhost:4175/ 和 http://localhost:4175/admin/。默认 ffmpeg 与 ffprobe 须可从 PATH 运行，或将 FFMPEG 和 FFPROBE 设置为对应可执行文件的绝对路径。浏览器和服务端必须使用同一个来源。
+
+[子项目脚本入口](scripts/npm.mjs)复用当前 Node 和 npm CLI。Windows 的嵌套命令会先从子进程环境里移除本次 npm 将再次添加的项目 `node_modules/.bin` 路径，避免重复叠加。若深目录下提示找不到 `node` 或 `esbuild`，先核对 Node 版本和三份锁文件安装结果，再用较短的检出路径复核。单独验证路径处理可运行 `node --test test/npm.test.mjs`。
 
 在无母片的临时检出中，安装依赖后可执行 `node ../../ops/restricted/fixture.cjs` 生成演练片。发布演练会检查服务端编译文件与源码一一对应，管理中心产物只允许 index.html、main.js 和 main.css。遇到 `unexpected build output` 时，在干净检出中重建并核实来源。保留 state、备份和单独交付的素材。
 
@@ -67,7 +70,8 @@ npm run browser
 | PUBLIC_RELEASE、PUBLIC_APPROVED、PUBLIC_ICP、PUBLIC_POLICE_ID | 正式包要求发布与告知核准均为 yes，填入已核准 ICP 展示号。公安备案编号获批后填数字 |
 | PUBLIC_INQUIRY_MODE | onsite 使用站内表单，legacy 只使用公司邮箱，旧外部表单地址不会生效 |
 | PUBLIC_SITE_ORIGIN | 正式站构建必填。与 SITE_ORIGIN 保持一致。整站演练默认 http://localhost:4175 |
-| PUBLIC_IAM_ORIGIN、PUBLIC_OBJECTSTORE_ORIGIN | IAM 业务域和数据资产服务的公开源。留空时省略相应服务，不从私有配置推断 |
+| PUBLIC_IAM_ORIGIN | 可选的 [IAM 客户入口](../web/README.md#客户登录与本机联调)和公开服务源。发布时必须使用非回环 HTTPS 源。留空时导航和公开目录均省略 IAM |
+| PUBLIC_OBJECTSTORE_ORIGIN | 数据资产服务的公开源。留空时省略该服务，不从私有配置推断 |
 
 ## 公开发现
 

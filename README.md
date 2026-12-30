@@ -21,12 +21,16 @@ npm run dev --prefix apps/web -- --background
 
 需要联调咨询表单和后台时，按[咨询服务指南](apps/inquiry-api/README.md)安装三个应用的依赖、初始化本地数据并启动同源服务。运行浏览器测试前，确认 `CHROME_HEADLESS_SHELL` 指向独立的 Chrome Headless Shell。
 
+要联调客户服务中心，在官网构建时设置 `PUBLIC_IAM_ORIGIN`，参见[客户登录与本机联调](apps/web/README.md#客户登录与本机联调)。默认隐藏该入口。客户身份由 IAM 管理，官网管理中心仍使用原有的同源会话。
+
 ## 代码导航
+
+准备修改时，按[贡献指南](CONTRIBUTING.md)选择实现目录、回归命令和交付步骤。
 
 | 目录 | 主要用途 |
 | --- | --- |
 | [apps/web](apps/web/) | Astro 和 Tailwind 官网页面、组件与静态资源 |
-| [apps/admin/src](apps/admin/src/) | React 管理中心，按登录、咨询与媒体划分界面 |
+| [apps/admin](apps/admin/README.md) | React 管理中心，按登录、咨询与媒体划分界面和请求 |
 | [apps/contracts](apps/contracts/) | 管理中心和服务共用的接口类型，只参与编译 |
 | [apps/inquiry-api](apps/inquiry-api/) | Node.js 服务、SQLite 存储、应用测试和发布演练，详见[模块导航](apps/inquiry-api/README.md#模块导航) |
 | [openspec](openspec/) | 功能规格、变更计划与归档 |

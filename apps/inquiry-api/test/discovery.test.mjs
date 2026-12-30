@@ -9,6 +9,24 @@ import { actions, files } from '../dist/slots.js'
 import { inspect } from '../scripts/check.mjs'
 import { context, message } from './fixture.mjs'
 
+test('login and discovery share canonical IAM origins and release rules', () => {
+  const options = { origin: 'https://site.example.org', notice: 'preview' }
+  for (const publicIAM of [
+    'http://127.1', 'http://2130706433', 'http://sub.localhost',
+    'https://iam.example.org:', 'https://iam.example.org:0', 'https://iam.example.org/./',
+  ]) {
+    assert.throws(() => discovery({ ...options, publicIAM }), { message: 'Invalid PUBLIC_IAM_ORIGIN' })
+  }
+  for (const publicIAM of ['http://localhost:8090', 'https://127.0.0.1', 'https://[::1]']) {
+    assert.throws(() => discovery({ ...options, publicIAM, release: true }), {
+      message: 'Invalid PUBLIC_IAM_ORIGIN',
+    })
+  }
+  const docs = discovery({ ...options, publicIAM: 'https://IAM.example.org:443/' })
+  assert.ok(docs.some(({ body }) => body.includes('https://iam.example.org/')))
+  assert.ok(!docs.some(({ body }) => body.includes(':443')))
+})
+
 const documents = {
   '/llms.txt': 'text/plain',
   '/openapi.json': 'application/json',

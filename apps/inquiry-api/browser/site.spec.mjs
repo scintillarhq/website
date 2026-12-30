@@ -14,6 +14,7 @@ import { reports } from '../scripts/reports.mjs'
 import { fakeIAM } from '../test/iam.mjs'
 import { rememberOwner } from '../dist/accounts.js'
 import { message } from '../test/fixture.mjs'
+import { checkCustomerLogin } from './navigation.mjs'
 
 let root, db, app, base
 const iam = fakeIAM()
@@ -66,6 +67,19 @@ test.afterAll(async () => {
     JSON.stringify({ workerPeakKiB: process.resourceUsage().maxRSS }),
   )
 })
+
+for (const scripts of [true, false]) {
+  const mode = scripts ? 'on' : 'off'
+  test(`customer login and navigation with scripts ${mode}`, async ({ browser }) => {
+    const [server, origin] = await serve('portal-preview')
+    try {
+      await checkCustomerLogin(browser, origin, scripts)
+    } finally {
+      await server.close()
+    }
+  })
+}
+
 const input = (page, name) => page.locator('[name="' + name + '"]')
 async function fill(page, contact) {
   const sample = message()
