@@ -9,7 +9,7 @@ description: Tools for building modern React webapps with TypeScript, Tailwind C
 
 ## Workflow
 
-1. `scripts/init-webapp.sh <website-title> [template-name]` — Initialize project in /mnt/agents/output/app
+1. `node skills.mjs webapp-building <website-title> [template-name]` — Initialize project in ./app
    - Without template: creates base project with 40+ shadcn/ui components
    - With template: applies specialized template and outputs template-specific config info
 2. Edit source code in `src/` (or `src/config.ts` for templates)
@@ -17,18 +17,20 @@ description: Tools for building modern React webapps with TypeScript, Tailwind C
 
 ## Quick Start
 
-### 1. Initialize
+### 1. Initialize from the repository root
+
+Run `node skills.mjs webapp-building --list` to see bundled templates. Use `--dir <new-directory>` to override ./app and `--skip-install` for offline extraction. The target must not exist. Use the Node entry on all platforms.
 
 ```bash
-# init project in /mnt/agents/output/app with website title
-bash scripts/init-webapp.sh <website-title> [template-name]
-cd /mnt/agents/output/app
+# init project in ./app with website title
+node skills.mjs webapp-building <website-title> [template-name]
+cd ./app
 ```
 
 **AI Agent Notes**:
-- The project path is /mnt/agents/output/app
+- The project path is ./app
 - Non-interactive execution with auto-confirm
-- If template-name is provided, the script will output template-specific information (config options, build instructions, etc.)
+- If template-name is provided, read info.md for template-specific information (config options, build instructions, etc.)
 
 This creates a fully configured project with:
 
@@ -38,7 +40,7 @@ This creates a fully configured project with:
 - ✅ 40+ shadcn/ui components pre-installed
 - ✅ All Radix UI dependencies included
 - ✅ Production build optimization with Vite
-- ✅ Node 20+ compatibility (auto-detects and pins Vite version)
+- ✅ Node 22.13+ and npm
 
 ### 2. Develop
 
@@ -50,7 +52,7 @@ For templates: edit `src/config.ts` to customize content. Do not modify componen
 
 ```bash
 # within project:
-cd /mnt/agents/output/app && npm run build 2>&1
+npm run build
 ```
 
 **Output** (`dist/`):

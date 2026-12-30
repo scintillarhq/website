@@ -246,3 +246,11 @@ The company website SHALL use 粤ICP备2026217751号-1 as the verified default w
 #### Scenario: 从深目录运行发布演练
 - **WHEN** 在已按锁文件安装依赖、工具路径可正常使用的 Windows 工作区启动演练
 - **THEN** 子命令可使用项目内安装的工具，运行类型、单测、双站、浏览器与制品检查，任一失败须停止打包
+
+### Requirement: Light-dominant page atmosphere
+The four primary pages SHALL use light surfaces and dark text for their main editorial sections. Cinematic media, mastheads and the footer MAY use dark backgrounds for contrast.
+
+#### Scenario: Moving beyond the hero
+- **WHEN** a visitor scrolls into the main content or opens an inner page
+- **THEN** white or pale sections with dark text break up the dark media surfaces
+- **AND** the scrolled navigation uses a light background and dark text
