@@ -2,15 +2,17 @@
   box-sizing: border-box;
 }
 :root {
-  font:
-    15px/1.6 'Segoe UI',
-    'Microsoft YaHei',
-    sans-serif;
+  --s-primary: #1260db;
+  --s-ink: #192638;
+  --s-border: #dbe2eb;
+  --s-font-family: 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', Arial, sans-serif;
+  --s-focus-ring: 2px solid var(--s-primary);
+  font: 15px/1.6 var(--s-font-family);
   color: #182e46;
   background: #f4f6fa;
-  --ink: #112d49;
-  --blue: #145bbb;
-  --line: #d9e2ec;
+  --ink: var(--s-ink);
+  --blue: var(--s-primary);
+  --line: var(--s-border);
 }
 body {
   margin: 0;
@@ -166,7 +168,7 @@ textarea {
   gap: 16px;
 }
 .stats {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
 }
 .stats button {
   padding: 18px 24px;
@@ -390,5 +392,56 @@ fieldset {
   }
   .pager button {
     padding: 6px;
+  }
+}
+nav {
+  flex-wrap: wrap;
+}
+.sales {
+  display: grid;
+  grid-template-columns: minmax(270px, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 18px;
+}
+.sales section,
+.sales form,
+summary {
+  margin-bottom: 18px;
+}
+.sales section {
+  padding: 16px 20px;
+}
+.sales section h2 {
+  margin-top: 0;
+}
+.sales .line {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sales button:not(.primary) {
+  text-align: left;
+}
+.sales .record {
+  width: 100%;
+  display: block;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.sales summary,
+dialog summary {
+  cursor: pointer;
+  color: var(--blue);
+  padding: 8px 0;
+  font-weight: 600;
+}
+.sales :focus-visible {
+  outline: var(--s-focus-ring);
+}
+@media (max-width: 850px) {
+  .sales {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  nav {
+    gap: 4px;
   }
 }

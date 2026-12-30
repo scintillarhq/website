@@ -3,6 +3,11 @@
 @tailwind utilities;
 
 :root {
+  --s-primary: #1260db;
+  --s-ink: #192638;
+  --s-border: #dbe2eb;
+  --s-font-family: 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', Arial, sans-serif;
+  --s-focus-ring: 2px solid var(--s-primary);
   --canvas-rgb: 10 14 19;
   --surface-rgb: 244 246 248;
   --surface-muted-rgb: 238 241 245;
@@ -29,12 +34,13 @@ html { scroll-behavior: smooth; scroll-padding-top: var(--header); }
 body {
   color: var(--text);
   background: #fff;
-  font-family: 'Sora Variable', 'Source Han Sans SC', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: 'Sora Variable', 'Source Han Sans SC', 'Noto Sans SC', var(--s-font-family);
   -webkit-font-smoothing: antialiased;
   line-height: 1.65;
 }
 ::selection { color: var(--canvas); background: var(--brand-hover); }
-:focus-visible { outline: 3px solid #f5a214; outline-offset: 4px; }
+:focus-visible { outline: var(--s-focus-ring); outline-offset: 4px; }
+.dark :focus-visible, header:not(.scrolled) :focus-visible { outline-color: var(--brand); }
 .skip-link { position: fixed; z-index: 30; top: 8px; left: 8px; transform: translateY(-155%); background: white; padding: 12px 24px; }
 .skip-link:focus { transform: none; }
 .wrap { width: min(85%, 1480px); margin-inline: auto; }
@@ -85,7 +91,12 @@ h3 { font-size: clamp(22px, 1.8vw, 32px); }
 }
 .reveal-in { animation: enter .72s cubic-bezier(.2,.6,.35,1) both; }
 @media (max-width: 900px) {
-  :root { --header: 68px; }
+  :root {
+  --s-primary: #1260db;
+  --s-ink: #192638;
+  --s-border: #dbe2eb;
+  --s-font-family: 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', Arial, sans-serif;
+  --s-focus-ring: 2px solid var(--s-primary); --header: 68px; }
   .wrap { width: 89%; }
   .section { padding-block: 68px; }
 }

@@ -11,10 +11,14 @@ export function fakeIAM() {
   const pending = new Map(),
     sessions = new Map()
   const calls = []
+  const directory = new Map()
+  const department = randomUUID()
   const original = globalThis.fetch
   const reply = (data, status = 200) => Response.json(data, { status })
   const fake = {
     config,
+    department,
+    directory,
     calls,
     sessions,
     register(username, role = 'staff') {
@@ -23,11 +27,19 @@ export function fakeIAM() {
       if (role === 'admin')
         actions.push(
           'website.inquiry.assign',
+          'website.customer.read',
+          'website.customer.update',
+          'website.customer.assign',
+          'website.notification.manage',
+          'website.notification.receive',
           'website.media.read',
           'website.media.upload',
           'website.media.publish',
         )
-      return {
+      const person = {
+        department,
+        scope: role === 'admin' ? 'all' : 'self',
+        version: 1,
         username,
         subject,
         owner: 'iam:' + subject + ':' + username,
@@ -35,6 +47,8 @@ export function fakeIAM() {
         grant: randomUUID(),
         active: true,
       }
+      directory.set(subject, person)
+      return person
     },
     redirect(url, person) {
       const u = new URL(url)
@@ -78,7 +92,7 @@ export function fakeIAM() {
         sessions.set(key, { person, context })
         return reply({
           audience: 'website',
-          scope: '*',
+          scope: 'workspace',
           token_type: 'Bearer',
           tenant_id: config.tenant,
           principal_type: 'internal',
@@ -93,31 +107,65 @@ export function fakeIAM() {
         assert.ok(sessions.delete(new URLSearchParams(options.body).get('web_session')))
         return reply({})
       }
-      assert.equal(path, '/internal/v1/authorize-batch')
       const check = JSON.parse(options.body)
       calls.push(check)
-      assert.equal(check.credential_type, 'session')
-      assert.equal(check.application, 'website')
       assert.equal(check.tenant_id, config.tenant)
+      if (
+        path === '/internal/v1/assignee-access' ||
+        path === '/internal/v1/notification-recipient'
+      ) {
+        assert.equal(options.headers['X-IAM-Credential'], undefined)
+        const target = directory.get(check.principal_id)
+        const assigning = path.endsWith('assignee-access')
+        const action = assigning ? check.purpose : 'inquiry'
+        const allowed = !!(
+          target?.active &&
+          target.actions.includes('website.' + action + '.read') &&
+          (check.purpose === 'new_inquiry'
+            ? target.scope === 'all' && target.actions.includes('website.inquiry.assign')
+            : target.department === check.department_id) &&
+          (assigning || target.actions.includes('website.notification.receive'))
+        )
+        return reply({ allowed, decision_id: randomUUID() })
+      }
+      assert.equal(path, '/internal/v1/workspace-access')
+      assert.equal(check.application, 'website')
       const { person, context } = sessions.get(options.headers['X-IAM-Credential']) || {}
-      const results = check.actions.map(
-        (action) =>
-          !!(person?.active && context === check.context_id && person.actions.includes(action)),
-      )
-      const allowed = results.every(Boolean)
+      const r = check.resource
+      const results = check.actions.map((action) => {
+        const scope = person?.scopes?.[action] || person?.scope
+        const value =
+          scope === 'all' ? '*' : scope === 'self' ? person?.subject : person?.department
+        const fits = (o, d) =>
+          scope === 'all' ||
+          r.type === 'list' ||
+          !!(o && (scope === 'self' ? o === value : d === value))
+        if (
+          !person?.active ||
+          person.subject !== check.principal_id ||
+          context !== check.context_id ||
+          !person.actions.includes(action) ||
+          !fits(r.owner_id, r.department_id) ||
+          (action.endsWith('.assign') && !fits(r.target_owner_id, r.target_department_id))
+        )
+          return null
+        return { action, matches: [{ id: randomUUID(), scope, value }] }
+      })
+      if (results.includes(null))
+        return reply({ allowed: false, reason: 'ACCESS_DENIED', decision_id: randomUUID() })
       return reply({
-        results,
-        allowed,
+        allowed: true,
         decision_id: randomUUID(),
-        ...(allowed && {
-          principal_type: 'internal',
-          principal_id: person.subject,
-          application: 'website',
-          home_tenant_id: config.tenant,
-          tenant_id: config.tenant,
-          scope: '*',
-          grant_id: person.grant,
-        }),
+        results,
+        principal_type: 'internal',
+        principal_id: person.subject,
+        application: 'website',
+        home_tenant_id: config.tenant,
+        tenant_id: config.tenant,
+        context_id: context,
+        grant_id: person.grant,
+        version: person.version,
+        resource: r,
         ...fake.decision,
       })
     },

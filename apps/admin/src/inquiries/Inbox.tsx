@@ -8,6 +8,7 @@ import { InquiryDialog } from './InquiryDialog'
 const views: [InquiryView, string][] = [
   ['total', '全部咨询'],
   ['pending', '待处理'],
+  ['assigned', '已分派'],
   ['mine', '我的跟进'],
   ['overdue', '已逾期'],
 ]

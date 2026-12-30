@@ -1,0 +1,54 @@
+---
+const steps = [
+  ['归集图像', '按产品整理不同批次的图像。'],
+  ['标注缺陷', '定位缺陷区域，标明缺陷类型。'],
+  ['组织数据集', '选取需要的图像和标注，组成数据集。'],
+  ['导出数据', '将整理好的样本交给后续训练和评估环节。'],
+];
+---
+<figure aria-label="数据管理平台操作示意">
+  <svg viewBox="0 0 600 348" aria-hidden="true" fill="none" stroke-width="2" stroke-linejoin="round">
+    <defs>
+      <pattern id="mesh" width="18" height="18" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="1" fill="#385676" />
+      </pattern>
+      <linearGradient id="shell" x2=".7" y2="1">
+        <stop stop-color="#bccede"/><stop offset=".4" stop-color="#617b95"/><stop offset=".58" stop-color="#a1b7ce"/><stop offset="1" stop-color="#3f5871"/>
+      </linearGradient>
+      <g id="part">
+        <rect width="140" height="78" rx="16" fill="url(#shell)" stroke="#dbe5ee" />
+        <rect x="8" y="8" width="124" height="62" rx="10" fill="#1c3047" stroke="#516881"/>
+        <rect x="20" y="18" width="100" height="42" rx="6" stroke="#506883"/>
+        <path d="M80 52l17-14-6 10 15-6" stroke="#ffcc66" stroke-width="1.5"/>
+      </g>
+    </defs>
+    <rect width="600" height="348" fill="#101f31"/>
+    <rect width="600" height="348" fill="url(#mesh)"/>
+    <g stroke="#7194b6">
+      <path d="M152 175h41m-9-8 9 8-9 8M407 175h36m-9-8 9 8-9 8"/>
+      <path d="M43 69h118M43 281h118M441 69h118M441 281h118" stroke-dasharray="6 4"/>
+    </g>
+    {[85,149,213].map(y=><use href="#part" transform={`translate(46,${y}) scale(.67)`} />)}
+    <path d="M199 118v-15h16m171 0h15v15m0 114v15h-15m-171 0h-16v-15" stroke="#ccdef2" stroke-width="3"/>
+    <use href="#part" transform="translate(213,126) scale(1.25)" />
+    <rect x="305" y="164" width="48" height="36" stroke="#ffb332" stroke-width="3"/>
+    <path d="M353 164l28-35h44" stroke="#ffb332"/>
+    <circle cx="426" cy="129" r="4" fill="#ffb332"/>
+    {[2,1,0].map(i=><g transform={`translate(459,${133+i*24})`}>
+      <path d="M0 24 50 0l50 24-50 24Z" stroke="#8fb4ff" fill="#203f72"/>
+      <path d="m0 24 50 24 50-24v9L50 57 0 33Z" fill="#365b8b" stroke="#84aaf8"/>
+    </g>)}
+    <path d="M509 148V91m-14 14 14-14 14 14" stroke="#ffb332" stroke-width="4"/>
+  </svg>
+  <ol>{steps.map(([name,copy],i)=><li><span>0{i+1}</span><div><h3>{name}</h3><p>{copy}</p></div></li>)}</ol>
+</figure>
+<style>
+  figure{margin-top:clamp(38px,4vw,64px);display:grid;grid-template-columns:56% 1fr;align-items:center;gap:6%}
+  svg{display:block;width:100%;border-radius:12px}
+  li{display:flex;gap:20px;align-items:baseline;padding:18px 0;border-top:1px solid var(--s-border)}
+  li:last-child{border-bottom:1px solid var(--s-border)}
+  span{font-size:.82rem;letter-spacing:.1em;color:var(--s-primary);font-weight:650}
+  h3{font-size:clamp(18px,1.24vw,22px)}
+  p{margin-top:6px;color:var(--muted)}
+  @media(max-width:850px){figure{grid-template-columns:1fr;gap:24px}li{padding:14px 0}}
+</style>

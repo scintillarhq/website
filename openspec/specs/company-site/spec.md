@@ -5,57 +5,48 @@ Defines the Scintillar multi-page Chinese marketing website: navigation, page pu
 ## Requirements
 
 ### Requirement: Multi-page Chinese site structure
-The system SHALL provide a Chinese marketing site with four primary pages reachable from a persistent top navigation: 首页, 智能体, 关于我们, and 联系我们. Navigation labels MUST use those Chinese names; route paths MAY remain `/`, `/products`, `/tech`, and `/about`. The system MUST NOT include 解决方案 or 加入我们 navigation items in this change.
+
+官网 SHALL 使用中文导航「首页」「产品与服务」「关于我们」「联系我们」，分别保留 `/`、`/products/`、`/tech/`、`/about/`。另保留 `/inquiry/` 和 `/privacy/`，客户登录和业务咨询独立于主导航。所有页面 SHALL 保留移动菜单、地址可直接访问及可索引的静态正文。
 
 #### Scenario: Visitor uses primary navigation
-- **WHEN** a visitor views any primary page
-- **THEN** the top navigation lists exactly 首页, 智能体, 关于我们, and 联系我们 as primary destinations
-- **AND** activating each item navigates to the corresponding page
+- **WHEN** 访客使用任一主页面的桌面或移动导航
+- **THEN** 四个入口按指定名称和顺序展示，旧产品链接仍打开产品与服务，两项服务均可到达
 
 #### Scenario: Excluded sections are absent
-- **WHEN** a visitor inspects primary navigation and footer primary links
-- **THEN** no 解决方案 or 加入我们 primary destination is offered
+- **WHEN** 查看页首与页脚导航
+- **THEN** 不新增解决方案、加入我们、自助开户、员工管理等入口
 
 ### Requirement: Homepage brand attraction without project specifics
-The homepage SHALL establish brand identity for a **globally leading industrial AI agent company** using a **full-bleed cinematic hero** (video preferred with poster), the brand name as a hero-level signal, the locked positioning line「全球领先的工业 AI 智能体公司」, a short **capability** supporting sentence about industrial-agent perception / judgment / line collaboration (感知、判断、产线协同) that delivers **工业智能体**, a primary inquiry CTA labeled **给我们留言** that follows the selected site inquiry mode, and a secondary CTA that links to 智能体 using the label pattern「了解工业智能体」(MUST NOT use 工业质检智能体 in hero support or that secondary CTA). Below the hero, the homepage SHALL include **at least two additional full-width showcase stages** that present the industrial agent product nest (named **工业智能体**) and capability/atmosphere framing with large media comparable in density to industrial AI reference sites. The homepage MUST NOT use the retired line「让工业质检定制，不再高成本、高门槛。」, MUST NOT name specific products-as-projects such as 手机中框外观缺陷检测 in the hero, MUST NOT display performance metrics, MUST NOT dump team credentials in the hero, and MUST NOT show chat popups, trial sidebars, hotlines, or WeCom QR codes. Marketing copy on the homepage MUST NOT present **工业质检智能体** as the product name.
+
+首页 SHALL 使用全幅工业影片和海报、星提莱尔品牌及现有定位「全球领先的工业 AI 智能体公司」，用简短文案连接工业质检和数据管理。首屏 SHALL 提供「给我们留言」和「了解产品与服务」。后续至少两个完整展示区分别介绍工业智能体和数据管理平台，均有可直接到达的产品内容。
 
 #### Scenario: Homepage communicates identity in one viewport
-- **WHEN** a visitor lands on the homepage
-- **THEN** the first viewport presents brand (星提莱尔 / Scintillar), the positioning line「全球领先的工业 AI 智能体公司」, a short capability supporting line that uses 工业智能体 (not 工业质检智能体), cinematic hero media, a primary CTA「给我们留言」, and a secondary CTA「了解工业智能体」
-- **AND** the first viewport does not list specific project names, numeric QC metrics, or team biography blocks
-- **AND** the retired QC-cost positioning line does not appear
+- **WHEN** 首次进入首页或影片无法播放
+- **THEN** 首屏仍清晰呈现品牌、定位、业务价值和两个入口，不放具体项目、性能数字、团队履历或已停用的成本宣传语
 
 #### Scenario: Homepage primary CTA opens inquiry form when configured
-- **WHEN** a visitor activates the homepage primary CTA with on-site collection enabled
-- **THEN** the browser opens the branded on-site form with the homepage hero as its source
-- **AND** the CTA label is 给我们留言
+- **WHEN** 在站内版选择「给我们留言」
+- **THEN** 打开本站咨询页并保留首页来源，另一个入口打开服务总览
 
 #### Scenario: Homepage excludes heavy conversion chrome
-- **WHEN** a visitor views the homepage
-- **THEN** no online-chat popup, floating trial panel, phone hotline widget, or WeCom QR is shown
+- **WHEN** 浏览首页
+- **THEN** 不出现聊天弹窗、试用浮栏、热线挂件、企微二维码或虚构背书
 
 #### Scenario: Homepage has multi-stage visual density
-- **WHEN** a visitor scrolls the homepage beyond the first viewport
-- **THEN** at least two additional full-width showcase stages appear with large media treatments
-- **AND** those stages frame industrial QC as nested under industrial AI agents named 工业智能体
-- **AND** those stages do not introduce SmartMore product SKUs or fabricated customer proof
-- **AND** 工业质检智能体 is not used as the product title in those stages
+- **WHEN** 访客滚动首屏以下区域
+- **THEN** 能分别辨认工业智能体的感知、判断、产线协同流程和数据管理平台的图像归集、标注与数据集管理，各有独立图示和入口
 
 ### Requirement: Product service page for appearance defect platform
-The 智能体 page (route MAY remain `/products`) SHALL present the product named **工业智能体** with a product overview and 手机中框外观缺陷检测 as the first scene, using a **large visual layout** (media + copy) rather than a sparse text column. Copy MUST describe industrial QC as an upgraded industrial AI agent product, not as a standalone “外观缺陷 AI 检测平台” brand. Scene copy MAY state qualitative advantages (多种类中框、无需二次训练、抗强反光干扰). The page MUST NOT publish quantitative metrics such as recall, precision, or latency figures reserved for sales materials. The page MUST NOT fabricate customers, certifications, or completed case results. The page MUST NOT present **工业质检智能体** as the primary product title.
+
+产品与服务页 SHALL 并列提供工业智能体和数据管理平台的可定位章节，说明适用对象、工作内容和咨询路径。工业智能体保留研发中的手机中框外观缺陷检测场景。数据管理平台 SHALL 说明面向已开通企业的产品、图像、标注和数据集管理，不承诺未交付功能。
 
 #### Scenario: Platform and first scene are visible
-- **WHEN** a visitor opens 智能体
-- **THEN** the page titles or clearly names 工业智能体
-- **AND** includes 手机中框外观缺陷检测 as a scene under that product
-- **AND** qualitative advantages may appear without numeric performance claims
-- **AND** the product section uses a large media-and-copy composition
-- **AND** the retired product name 外观缺陷 AI 检测平台 is not presented as the primary product title
-- **AND** 工业质检智能体 is not presented as the primary product title
+- **WHEN** 进入产品页或直接访问两项产品的锚点
+- **THEN** 能从总览分别定位图文说明、场景和咨询入口，手机中框检测仍属于工业智能体，数据管理平台有独立标题和工作流程
 
 #### Scenario: Sales-only metrics stay off the site
-- **WHEN** a visitor reads the 手机中框 scene content
-- **THEN** the page does not show recall 95%, accuracy 90%, ~300ms latency, or “≥3× speedup” style figures
+- **WHEN** 访客查看任一场景
+- **THEN** 不展示销售专用指标、虚构客户、认证或案例结果，研发内容不标作已投产，不以旧产品别名替代工业智能体
 
 ### Requirement: Core technology page with team credibility
 The 关于我们 page (route MAY remain `/tech`) SHALL explain capability points that support industrial AI agents for industrial QC (感知、判断、产线协同 / engineering deliverability) and SHALL present the four founders with locked roles: 谢思阳 = 创始人; 刘梦宇 = 联合创始人 · 首席科学家; 陈润 = 联合创始人; 谢海军 = 联合创始人 · 首席架构师. The 核心团队 section MUST use the supplied portraits in their original colors and give every member one short biography paragraph. The page title / nav label MUST be **关于我们** (not 核心能力). Presentation SHALL use a polished equal-weight visual grid with entrance motion consistent with site cinematics. Team copy MUST NOT use the word 股东. For Liu Mengyu / 刘梦宇, public YOLO wording SHALL use **YOLO26 论文共同作者** and MUST NOT claim YOLO27. Huawei landing claims MAY include user-confirmed wafer/Ascend, campus face recognition at million-user scale, and CBG cracked-screen detection at million-device after-sales automation, with algorithm emphasis on 刘梦宇 and architecture/HA/concurrency emphasis on 谢思阳 and 陈润. Capability copy MUST NOT center the retired QC-cost value line as the page thesis.
@@ -100,37 +91,36 @@ The 联系我们 page (route MAY remain `/about`) SHALL present company full nam
 - **AND** the lead does not describe the company as only a machine-vision industrial QC vendor without the agent identity
 
 ### Requirement: Company contact entry points
-All inquiry actions SHALL use the on-site form with attribution in the managed site and the company mailbox in the static fallback. Previously configured external forms MUST be ignored.
+
+站内版 SHALL 将所有业务咨询引导到自有表单，静态应急版只提供公司邮箱。旧外部表单配置、页面跳转和飞书通知 MUST 始终失效。
 
 #### Scenario: Static fallback
-- **WHEN** an operator selects the static fallback or omits the inquiry mode, even with a legacy form URL configured
-- **THEN** every inquiry action links to sales@scintillar.cn and no external form or web submission is enabled
-- **AND** the four primary pages and email links work without an application server
+- **WHEN** 选择静态应急版本或独立静态预览未指定收件模式，即使留有旧表单地址
+- **THEN** 所有咨询入口使用 sales@scintillar.cn，四个主页面和邮箱链接无需应用服务即可访问，表单不可提交
 
 ### Requirement: Configurable inquiry entry points
-The site SHALL keep the four primary routes static and offer consistent Chinese inquiry actions from every header, the homepage hero, product overview, first application scene and contact page. All actions MUST honor the selected release mode. The footer and contact page MUST continue to expose sales@scintillar.cn.
+
+官网 SHALL 覆盖六页页头、首页首屏、工业智能体概览、检测场景、数据管理平台和联系页的咨询入口。页脚和联系页保留销售邮箱。来源与咨询方向分开保存，不传递原页面参数或个人资料。
 
 #### Scenario: On-site collection selected with a legacy URL still present
-- **WHEN** a visitor activates any inquiry action in on-site mode
-- **THEN** the site opens its own form, preserves the source page and action, and makes no external form navigation
-- **AND** a visitor coming from the inspection scene can change the suggested topic without losing the original source
+- **WHEN** 从任一入口进入站内咨询，即使部署曾设置旧表单地址
+- **THEN** 页面只进入本站表单，按已知来源预选方向，改选后保留原来源，未知来源视为直接访问
 
 ### Requirement: Accessible on-site inquiry experience
-The Chinese inquiry form SHALL require name, company, a valid phone or email, and explicit acceptance of the current privacy notice. Direction, industry and message MUST be optional. A linked notice MUST identify the operator, contact channel, purposes, processing practices, fields, retention period and rights request process. The site MUST NOT send inquiry text or contact details in navigation URLs.
+
+官网 SHALL 提供全新中文原生表单，姓名、公司、有效电话或邮箱和主动同意当前隐私告知为必填，行业、方向、留言选填。方向包括工业智能体、手机中框外观缺陷检测、数据管理平台、商务合作、其他。告知 SHALL 说明运营方、处理目的和方式、范围、保存期限、联系与权利请求渠道。个人资料不得进入 URL、分析事件、普通日志或第三方表单。
 
 #### Scenario: Completing an inquiry with a keyboard or phone
-- **WHEN** a visitor uses the form at 360px width or by keyboard
-- **THEN** labels, errors, consent and submission controls are accessible without horizontal scrolling and consent starts unchecked
-- **AND** a successful save shows a reference and clears the form, with focus returned to the invoking control if a dialog is dismissed
+- **WHEN** 使用键盘或 360px 宽度填写表单
+- **THEN** 标签、字段错误、提交状态和默认未勾选的隐私同意均可访问，无横向滚动。保存成功后清空输入、聚焦网页回执，仅展示咨询编号及提示，不向访客发短信或邮件，不开户，不提供匿名查单
 
 #### Scenario: Submission cannot be confirmed
-- **WHEN** the input is invalid, the notice has changed, the request is throttled or the service is unavailable
-- **THEN** the visitor sees a specific recovery action and the sales email, retains current input and receives no false success
-- **AND** a response timeout allows a safe retry and a changed notice requires fresh acceptance
+- **WHEN** 输入无效、告知版本变化、限流、超时或保存失败
+- **THEN** 保留输入并给出针对性恢复建议和邮箱，不显示成功。告知变化须重新确认，原样重试可取得同一编号，修改后再次提交使用新请求标识
 
 #### Scenario: Scripts fail to load
-- **WHEN** scripting is disabled
-- **THEN** the contact address and privacy notice remain reachable from the on-site inquiry destination
+- **WHEN** 脚本不可用
+- **THEN** 本站仍可访问邮箱和隐私说明，表单不会以查询参数提交或回退至外部服务
 
 ### Requirement: Verified publication information
 Public releases SHALL show the supplied verified ICP number in the homepage footer linking to the official filing service and display the supplied public security registration link when available. Previews MUST NOT fabricate registration identifiers.
@@ -164,18 +154,16 @@ Across all pages the system MUST NOT invent customers, logo walls of unverified 
 - **AND** it is not accompanied by invented ranking tables, award badges, or third-party certification marks used to prove the claim
 
 ### Requirement: Industrial agent pipeline system visual
-Where the homepage system showcase or 智能体 overview presents the 感知 / 判断 / 产线协同 narrative as a companion visual, that visual MUST read as a **production-quality industrial AI agent pipeline surface** (product-console style: perception viewport, judgment surface, and line-collaboration handoff connected as one composition). The visual MUST label or clearly imply the three layers 感知、判断、产线协同. The visual MUST NOT appear as a low-fidelity wireframe of empty cards with placeholder bars. The visual MUST NOT invent quantitative QC metrics, customers, certifications, or case results. Chat, hotline, and WeCom conversion chrome MUST NOT be introduced via the visual.
+
+首页和产品与服务页的工业智能体章节 SHALL 共享完整的感知、判断、产线协同图示。数据管理平台另用无客户数据的示意图展示从导入到导出的流程，禁止用空白占位卡、虚构性能或未授权素材。
 
 #### Scenario: Homepage system stage uses pipeline surface
-- **WHEN** a visitor views the homepage system showcase stage that pairs copy about 工业智能体 with its companion visual
-- **THEN** the companion visual presents a finished product-console / agent-pipeline composition covering 感知、判断、产线协同
-- **AND** the composition does not read as a sparse three-card wireframe placeholder
-- **AND** no fabricated numeric QC metrics or customer proof appear inside the visual
+- **WHEN** 查看工业智能体展示区
+- **THEN** 图文一致，体现采集、缺陷判断和产线交接，无弹窗或伪造结果
 
 #### Scenario: 智能体 overview uses the same pipeline surface
-- **WHEN** a visitor opens 智能体 and views the product overview media panel
-- **THEN** the media panel uses the same production-quality pipeline visual language as the homepage system stage
-- **AND** the three-layer narrative remains visible without inventing performance numbers
+- **WHEN** 进入产品与服务页
+- **THEN** 工业智能体延续首页三阶段图示，访客能将其与数据管理平台的操作示意清晰区分
 
 ### Requirement: No homepage trailing CTA band
 The homepage MUST NOT include a trailing full-width CTA band (headline + lead + email button strip) below the below-fold showcase stages. Email conversion MUST remain available via the hero CTA group and/or footer contact email. Chat, hotline, and WeCom conversion chrome MUST NOT be introduced as a replacement.
@@ -186,16 +174,16 @@ The homepage MUST NOT include a trailing full-width CTA band (headline + lead + 
 - **AND** an email contact path remains available from the hero and/or footer
 
 ### Requirement: Explore the inspection workflow
-Visitors on 首页 and 智能体 SHALL be able to select 感知, 判断 and 产线协同 to explore the same illustrative workflow using touch or keyboard. Each selection MUST present its own explanation and corresponding industrial visual. The basic explanation and links MUST remain accessible with scripting disabled.
+
+首页和产品与服务页 SHALL 支持触摸与键盘切换感知、判断和产线协同，保留无脚本说明与链接。
 
 #### Scenario: An inspection phase is selected
-- **WHEN** a visitor selects a phase of the inspection workflow
-- **THEN** the selected phase, visual and explanation correspond
-- **AND** the illustration does not claim a measured result or customer installation
+- **WHEN** 切换阶段
+- **THEN** 选中状态、说明和示意一致，不暗示实际客户部署或实测结果
 
 #### Scenario: Compact screen
-- **WHEN** a visitor browses the four pages at phone width
-- **THEN** navigation, scene controls, workflow labels and contact information fit without horizontal scrolling
+- **WHEN** 手机访问六个页面
+- **THEN** 导航、场景控制、两项产品、联系和表单无需横向滚动
 
 ### Requirement: Website ICP footer default
 
@@ -213,36 +201,35 @@ The company website SHALL use 粤ICP备2026217751号-1 as the verified default w
 
 ### Requirement: Customer sign-in through IAM
 
-官网 SHALL 在构建时使用同一个已验证的 IAM 源生成客户登录链接和公开服务发现信息。六个页面在两种咨询模式下均保留四个主导航和既有咨询操作。官网 MUST NOT 提供公开注册、收集客户凭据或把客户引向员工控制台。
+两种站点均 SHALL 在配置可信 IAM 业务源时于六页桌面页头及移动菜单提供独立「客户登录」。明确账号由平台超管开通，官网不收凭据、不自助注册、不链接员工后台，咨询与账号开通无关。
 
 #### Scenario: A customer follows the link
-- **WHEN** 配置了有效的 HTTPS 源，或非发布预览明确配置了本机回环 HTTP 源
-- **THEN** 桌面和窄屏导航分别提供一个“客户登录”链接。即使禁用脚本，也能在当前标签页进入配置源的根路径，不附带来源、查询、片段或身份信息
-- **AND** 公开目录如需列出该服务，使用相同的规范化源
+- **WHEN** 使用鼠标或键盘点击登录，即使来源页带查询参数或禁用脚本
+- **THEN** 在当前标签进入 IAM 业务根地址，无查询串、片段和来源信息。首次激活、认证、服务选择及权限均由 IAM 处理
 
 #### Scenario: IAM is not configured
-- **WHEN** 客户 IAM 源为空或未配置
-- **THEN** 六个页面均隐藏客户登录，服务发现省略 IAM，站内咨询和旧版入口保持原有行为
+- **WHEN** 未配置或留空
+- **THEN** 隐藏入口，保留咨询。首次正式切换前应验证客户登录可用
 
 #### Scenario: Invalid configuration
-- **WHEN** 源含凭据、非根路径、查询、片段、不规范的主机或端口，采用非回环 HTTP 或不受支持的协议，或在发布模式使用回环地址或 HTTP
-- **THEN** 页面构建和服务发现配置均拒绝该值，只指出出错的配置项
+- **WHEN** 目标带用户信息、路径、查询串、片段或不支持的协议
+- **THEN** 构建失败且不回显配置。仅本机回环预览允许 HTTP，正式发布要求非回环 HTTPS
 
 ### Requirement: 按实际开放接口发布服务发现
 
-官网 SHALL 通过匿名 GET 提供 /llms.txt Markdown 索引、/openapi.json OpenAPI 描述和 /.well-known/api-catalog 目录。目录 SHALL 使用 application/linkset+json，每个服务使用绝对 anchor、service-doc、service-desc，外部 IAM 与数据资产服务仅使用可信公开源配置。文档 SHALL 说明访客例外、人员和机器凭据边界，排除内部接口、凭据和业务记录。
+官网 SHALL 通过匿名 GET 提供 Markdown 索引 `/llms.txt`、`/openapi.json` 和 `application/linkset+json` 的 `/.well-known/api-catalog`。目录使用绝对 anchor、service-doc、service-desc，仅从受信公开源配置导出链接。说明访客例外、人员及机器凭据边界，排除内部接口、凭据和业务记录。
 
 #### Scenario: 站内咨询模式
-- **WHEN** 使用站内表单且配置 IAM 与数据资产服务
-- **THEN** 公开索引和目录列出三项服务，本站 OpenAPI 列出发现路径与匿名咨询的来源、字段、限制、权限、响应及错误
+- **WHEN** 使用站内表单且已配置 IAM 与数据管理平台
+- **THEN** 索引和目录列出三项服务，本站契约准确列出发现接口及匿名 POST /api/inquiries 的来源和方向、校验、限制、回执和错误，排除销售记录与通知管理
 
 #### Scenario: 旧版和未配置的服务
-- **WHEN** 构建旧版站点并未配置外部服务
-- **THEN** 目录只包含本站，文档不声明站内咨询接口，旧版预览不接受该请求
+- **WHEN** 使用静态邮箱应急版且未配置外部服务
+- **THEN** 目录只包含本站，文档不声明咨询提交，同模式预览不接收该请求
 
 #### Scenario: 不可信配置或请求头
-- **WHEN** 配置非源地址、不安全的外部 HTTP 或发布时的回环地址，或请求带有任意 Host
-- **THEN** 无效配置被拒，文档地址不从请求推导
+- **WHEN** 配置非源地址、不安全外部 HTTP、发布时的回环地址或请求带任意 Host
+- **THEN** 拒绝无效配置，文档地址不从请求推导
 
 ### Requirement: 接口维护同步与可执行检查
 

@@ -1,17 +1,17 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import {company} from '../../content/zh'
-import {notice, retention, approved} from '../../site'
+import {notice, retention, approved, onsite} from '../../site'
 ---
 <BaseLayout title="隐私政策">
 <div class="dark strip"></div>
-<article class="wrap section">
+<article class="wrap section" data-notice={notice} data-days={retention}>
 <p class="eyebrow">业务咨询 · {approved?notice:'预览稿'}</p>
 <h1>隐私政策</h1>
 <h2>我们如何处理您的信息</h2>
-<p>{company.nameZh} 为答复和跟进咨询，收集您填写的姓名、公司及手机或邮箱。您可以自愿填写行业、咨询方向和留言。我们还会记录咨询入口、提交时间、政策版本与确认时间。请勿填写无关个人信息或客户机密。</p>
+<p>{company.nameZh} 为答复和跟进咨询，{onsite?'收集您填写的姓名、公司及手机或邮箱。您可以自愿填写行业、咨询方向和留言。我们还会记录咨询入口、提交时间、政策版本与确认时间。网站只在提交页面显示回执，不自动开通账号。':'使用您的邮件地址、邮件内容和您主动提供的联系方式。本版网站不接收在线表单。'}请勿填写无关个人信息或客户机密。</p>
 <h2>谁能看到，保存多久</h2>
-<p>咨询记录保存在公司管理的服务器，供授权成员分派与跟进。自提交起最多保存 {retention} 天，目的提前达成时提前删除。备份按周期轮换，恢复前重新执行删除记录。</p>
+<p>咨询记录保存在公司管理的服务器，供授权员工核实需求、分派与记录跟进。员工待办提醒不含您的资料。另行建立联系人资料须获得您的独立授权。自提交起最多保存 {retention} 天，目的提前达成时提前删除。备份按周期轮换，恢复前重新执行删除记录。</p>
 <h2>如何联系我们</h2>
 <p>如需查阅、更正、删除个人信息或撤回同意，请发送邮件至 <a href={'mailto:'+company.email}>{company.email}</a>，注明咨询编号或原联系方式。我们将在核实身份后处理并回复。您也可以直接通过邮件咨询。</p>
 </article>

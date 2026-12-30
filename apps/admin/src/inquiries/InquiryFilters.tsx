@@ -31,6 +31,7 @@ export function InquiryFilters({ list, onApply }: Props) {
           </option>
         ))}
       </select>
+      <input name="department" placeholder="部门 ID" aria-label="按部门筛选" />
       <select name="source" aria-label="来源">
         <option value="">全部来源</option>
         {Object.entries(list?.sources || {}).map(([k, v]) => (

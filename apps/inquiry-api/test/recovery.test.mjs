@@ -53,6 +53,7 @@ test('import preview, batches, conflicts, timestamps, no notifications, no overw
   assert.deepEqual([delta.added, delta.skipped], [1, 2])
   assert.equal(db.one('SELECT note FROM events').note, '回访')
   assert.equal(db.one('SELECT 1 FROM delivery'), undefined)
+  assert.equal(db.one('SELECT 1 FROM alerts'), undefined)
   initializeJournal(db)
   assert.equal(expire(db, 180).expired, 1)
   assert.equal(db.one('SELECT 1 FROM events'), undefined)

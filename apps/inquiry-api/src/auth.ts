@@ -1,7 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { Member } from '../../contracts/admin.js'
 import {
-  allowed,
   begin,
   exchange,
   logout,
@@ -11,16 +10,18 @@ import {
   type StaffIAM,
   type Resource,
 } from './accounts.js'
+import { Access } from './access.js'
 import { type Store, hash, token, requireThat, payload, Fault, type Options } from './store.js'
 
 declare module 'fastify' {
   interface FastifyRequest {
     member: Member
+    access: Access
     reauthorize: () => Promise<void>
   }
 }
 
-type Session = { staff: Staff; csrf: string; expires: number; name: string }
+type Session = { staff: Staff; member: Member; expires: number; name: string }
 type Timed = { expires: number }
 function insert<T extends Timed>(map: Map<string, T>, key: string, item: T) {
   const now = Date.now()
@@ -82,45 +83,34 @@ function credential(req: FastifyRequest, name: string) {
   return hash(key)
 }
 
-const inquiries: Resource = { type: 'inquiry', id: 'inquiries' }
 const media: Resource = { type: 'media', id: 'media-library' }
-async function authorize(config: StaffIAM, session: Session, req: FastifyRequest): Promise<Member> {
+async function authorize(req: FastifyRequest) {
   const path = req.routeOptions.url || ''
   const method = req.method === 'HEAD' ? 'GET' : req.method
-  const route = method + ' ' + path
-  const staff = session.staff
-  const params = req.params as { ref?: string; id?: string }
-  let role: Member['role'] = 'staff'
-  let canUpdate = false,
-    canMedia = false
-  const check = (resource: Resource, ...actions: string[]) =>
-    allowed(config, staff, resource, actions)
-  switch (route) {
+  const params = req.params as { id?: string }
+  switch (method + ' ' + path) {
     case 'GET /api/admin/me':
+      req.member = await req.access.capabilities(req.member.csrf)
+      break
     case 'POST /api/admin/logout':
+      break
+    // Sales handlers load both sides of a relationship before checking IAM.
     case 'GET /api/admin/inquiries':
     case 'GET /api/admin/inquiries/:ref':
     case 'POST /api/admin/inquiries/:ref':
-    case 'POST /api/admin/inquiries/:ref/retry': {
-      const resource = { ...inquiries }
-      if (params.ref) {
-        requireThat(/^[a-f0-9-]{36}$/.test(params.ref), 'missing', 404)
-        resource.id = 'inquiry-' + params.ref
-      }
-      const actions = ['inquiry.read']
-      const update = method === 'POST' && path.endsWith('/:ref')
-      if (update) actions.push('inquiry.update')
-      if (await check(resource, ...actions, 'inquiry.assign')) role = 'admin'
-      else {
-        requireThat(await check(resource, ...actions), 'unauthorized', update ? 403 : 401)
-        requireThat(!path.endsWith('/retry'), 'forbidden', 403)
-      }
-      if (path === '/api/admin/me') {
-        canUpdate = await check(resource, 'inquiry.update')
-        canMedia = await check(media, 'media.read')
-      }
+    case 'POST /api/admin/inquiries/:ref/retry':
+    case 'POST /api/admin/inquiries/:ref/link':
+    case 'GET /api/admin/customers':
+    case 'POST /api/admin/customers':
+    case 'GET /api/admin/customers/:id':
+    case 'POST /api/admin/customers/:id':
+    case 'POST /api/admin/customers/:id/contacts':
       break
-    }
+    case 'GET /api/admin/alerts':
+    case 'POST /api/admin/alerts/recipients':
+    case 'POST /api/admin/alerts/rules':
+      requireThat(await req.access.notifications(), 'forbidden', 403)
+      break
     case 'GET /api/admin/media':
     case 'GET /api/admin/media/:id':
     case 'POST /api/admin/media':
@@ -135,16 +125,16 @@ async function authorize(config: StaffIAM, session: Session, req: FastifyRequest
       else if (method === 'POST') {
         const slot = (req.query as { slot?: unknown }).slot
         requireThat(typeof slot === 'string' && /^[\w./-]{1,100}$/.test(slot), 'slot')
-        resource.id = 'slot-' + slot
+        resource.id = 'slot-' + hash(slot)
         actions.push('media.upload')
       }
-      requireThat(await check(resource, ...actions), 'forbidden', 403)
+      requireThat(await req.access.check(resource, ...actions), 'forbidden', 403)
       break
     }
     default:
       throw new Fault(403, 'forbidden')
   }
-  return { name: session.name, role, csrf: session.csrf, canUpdate, canMedia }
+  req.access.validate()
 }
 
 export function authenticate(
@@ -196,21 +186,22 @@ export function authenticate(
     requireThat(session && session.expires > Date.now(), 'unauthorized', 401)
     if (write)
       requireThat(
-        headerCount(req, 'x-csrf-token') === 1 && req.headers['x-csrf-token'] === session.csrf,
+        headerCount(req, 'x-csrf-token') === 1 &&
+          req.headers['x-csrf-token'] === session.member.csrf,
         'forbidden',
         403,
       )
     const config = options.iam
     requireThat(config, 'unavailable', 503)
-    req.reauthorize = async () => {
-      const member = await authorize(config, session, req)
-      requireThat(
-        sessions.get(key) === session && session.expires > Date.now(),
-        'unauthorized',
-        401,
-      )
-      req.member = member
-    }
+    req.member = session.member
+    req.access = new Access(
+      store,
+      config,
+      session.staff,
+      session.name,
+      () => sessions.get(key) === session && session.expires > Date.now(),
+    )
+    req.reauthorize = () => authorize(req)
   })
   app.addHook('preValidation', async (req) => {
     if (!req.routeOptions.url?.startsWith('/api/')) return
@@ -245,10 +236,10 @@ export function authenticate(
       login,
       new URLSearchParams(req.url.split('?').slice(1).join('?')),
     )
-    requireThat(await allowed(options.iam, staff, inquiries, ['inquiry.read']), 'forbidden', 403)
+    const member = await new Access(store, options.iam, staff, '', () => true).capabilities(token())
     const name = rememberOwner(store, staff)
     const id = token()
-    const session = { staff, name, csrf: token(), expires: Date.now() + 8 * 3600000 }
+    const session = { staff, name, member: { ...member, name }, expires: Date.now() + 8 * 3600000 }
     store.audit(name, 'login')
     sessions.delete(credential(req, cookie))
     insert(sessions, hash(id), session)

@@ -5,14 +5,20 @@ export type Member = {
   csrf: string
   canUpdate: boolean
   canMedia: boolean
+  canRead: boolean
+  canCustomers: boolean
+  canEditCustomers: boolean
+  canAssignCustomers: boolean
+  canAlerts: boolean
 }
 
-export type InquiryView = 'total' | 'pending' | 'mine' | 'overdue'
+export type InquiryView = 'total' | 'pending' | 'mine' | 'overdue' | 'assigned'
 export type InquiryStatus = '待处理' | '已联系' | '跟进中' | '已归档' | '无效'
 
 type Assignment = {
   status: InquiryStatus
   owner: string | null
+  department: string | null
   due: number | null
 }
 
@@ -37,6 +43,8 @@ export type InquiryList = {
 }
 
 export type FollowUp = Assignment & {
+  previous_owner: string | null
+  previous_department: string | null
   ref: string
   actor: string
   at: number
@@ -44,6 +52,7 @@ export type FollowUp = Assignment & {
 }
 
 export type InquiryDetail = Inquiry & {
+  link?: { customer: string; name: string; contact: string | null }
   name: string
   industry: string
   contact: string
@@ -88,4 +97,56 @@ export type MediaLibrary = {
   assets: Asset[]
   history: Edition[]
   quota: number
+}
+
+export type Customer = {
+  id: string
+  name: string
+  owner: string | null
+  department: string | null
+  archived: number
+  expires: number
+  version: number
+}
+export type Contact = {
+  id: string
+  name: string
+  contact: string
+  basis: string
+  source: string
+  version: number
+  expires: number
+}
+export type Customers = { rows: Customer[]; owners: string[]; total: number }
+export type CustomerDetail = Customer & {
+  contacts: Contact[]
+  inquiries?: Pick<Inquiry, 'ref' | 'status' | 'created' | 'due' | 'topic'>[]
+}
+
+export type AlertKind = 'new_inquiry' | 'follow_up'
+export type Rule = {
+  id: string
+  version: number
+  kind: AlertKind
+  source: string
+  principal: string | null
+  enabled: number
+}
+export type AlertSettings = {
+  mode: 'off' | 'simulate' | 'live'
+  paused: number
+  generation: number
+  configured: boolean
+  recipients: { principal: string; verified: number | null; expires: number; version: number }[]
+  rules: Rule[]
+  events: {
+    id: string
+    kind: AlertKind
+    state: string
+    reason: string
+    attempt: number
+    due: number
+    mode: string
+  }[]
+  sources: Record<string, string>
 }

@@ -19,15 +19,15 @@ export const company = {
 
 export const nav = [
   { href: '/', label: '首页' },
-  { href: '/products', label: '智能体' },
+  { href: '/products', label: '产品与服务' },
   { href: '/tech', label: '关于我们' },
   { href: '/about', label: '联系我们' },
 ] as const;
 
 export const home = {
-  support: ['让工业智能体感知细节、判断缺陷，', '与产线协同作业。'],
+  support: ['让工业智能体识别产线缺陷，', '用数据管理平台整理每一批质检图像。'],
   ctaLabel: '给我们留言',
-  systemCta: '了解工业智能体',
+  systemCta: '了解产品与服务',
   scenes: ['产线检测', '光学检测', '表面细节'],
   capabilityTitle: '核心能力',
   capabilityHeadline: '从视觉算法到产线协同',

@@ -1,6 +1,7 @@
 ---
 import { media } from '../site';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import DataWorkflow from '../components/DataWorkflow.astro';
 import HeroVideo from '../components/HeroVideo.astro';
 import PlatformVisual from '../components/PlatformVisual.astro';
 import Reveal from '../components/Reveal.astro';
@@ -14,13 +15,25 @@ import { company, home, products } from '../content/zh';
     <Reveal>
       <div class="overview">
         <div>
-          <p class="eyebrow">产品与技术</p>
+          <p class="eyebrow">产品与服务 · 01</p>
           <h2>{products.platformName}</h2>
         </div>
-        <a class="text-link" href="/products">{home.systemCta}<Arrow /></a>
+        <a class="text-link" href="/products/#industrial-agent">了解工业智能体<Arrow /></a>
       </div>
       <PlatformVisual />
     </Reveal>
+  </section>
+  <section class="data">
+    <div class="wrap section">
+      <Reveal>
+        <div class="overview">
+          <div><p class="eyebrow">产品与服务 · 02</p><h2>数据管理平台</h2></div>
+          <a class="text-link" href="/products/#data-management">了解数据管理平台<Arrow /></a>
+        </div>
+        <p class="lead">把分散的质检图像按产品归集，标注缺陷，整理成可复用的数据集。</p>
+        <DataWorkflow />
+      </Reveal>
+    </div>
   </section>
   <section class="dark capability">
     <img loading="lazy" width="1672" height="941" src={media('/images/assembly.webp')} alt="" />
@@ -38,6 +51,7 @@ import { company, home, products } from '../content/zh';
 </BaseLayout>
 
 <style>
+  .data { background: var(--surface); }
   .overview { display: flex; justify-content: space-between; align-items: end; gap: 18px; flex-wrap: wrap; }
   .capability { position: relative; isolation: isolate; display: grid; align-items: center; min-height: clamp(480px, 42vw, 760px); }
   .capability img, .capability::before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }

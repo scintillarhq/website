@@ -3,7 +3,7 @@ import test from 'node:test';
 import { publicSite } from '../src/config/public-site.ts';
 
 const login = (origin, release = 'no') =>
-  publicSite({ PUBLIC_IAM_ORIGIN: origin, PUBLIC_RELEASE: release }).iamLogin;
+  publicSite({PUBLIC_INQUIRY_MODE:'legacy',PUBLIC_APPROVED:'yes',PUBLIC_NOTICE_VERSION:'t1',PUBLIC_RETENTION_DAYS:'30', PUBLIC_IAM_ORIGIN: origin, PUBLIC_RELEASE: release }).iamLogin;
 
 test('customer login is opt-in and links directly to the configured root', () => {
   for (const value of [undefined, '', '  ']) assert.equal(login(value), undefined);
@@ -48,6 +48,8 @@ test('non-origins and non-loopback HTTP fail without echoing their value', () =>
 });
 
 test('public filing and inquiry configuration retain their existing build checks', () => {
+  assert.throws(()=>publicSite({PUBLIC_RELEASE:'yes'}),/Missing PUBLIC_INQUIRY_MODE/);
+  assert.throws(()=>publicSite({PUBLIC_RELEASE:'yes',PUBLIC_INQUIRY_MODE:'legacy'}),/Missing approved notice/);
   const defaults = publicSite({});
   assert.equal(defaults.onsite, false);
   assert.equal(defaults.retention, 180);

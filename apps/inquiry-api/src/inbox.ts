@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { type Store, hash, requireThat, str, payload, type Options } from './store.js'
 import { inquiryFields } from './inquiry-fields.js'
+import { schedule } from './alerts.js'
 import { actions } from './slots.js'
 
 export function receive(store: Store, options: Options, input: unknown) {
@@ -34,6 +35,7 @@ export function receive(store: Store, options: Options, input: unknown) {
       now,
       options.notice,
     )
+    schedule(store, options.alerts, reference, 'new_inquiry', 1, now)
     return { reference }
   })
 }

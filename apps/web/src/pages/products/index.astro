@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import DataWorkflow from '../../components/DataWorkflow.astro';
 import PageHero from '../../components/PageHero.astro';
 import CtaButton from '../../components/CtaButton.astro';
 import PlatformVisual from '../../components/PlatformVisual.astro';
@@ -7,15 +8,20 @@ import Features from '../../components/Features.astro';
 import Reveal from '../../components/Reveal.astro';
 import { products } from '../../content/zh';
 ---
-<BaseLayout title={products.title} description={products.platformLead}>
-  <PageHero label="星提莱尔" title={products.platformName} lead={products.platformLead} image="midframe">
-    <CtaButton source="overview" label="咨询产品" />
-    <a class="button button-outline" href="#application">查看应用场景</a>
+<BaseLayout title="产品与服务" description="工业智能体与数据管理平台，为制造企业提供产线检测和图像数据管理服务。">
+  <PageHero label="星提莱尔" title="产品与服务" lead="从识别工件表面的细微缺陷，到整理可复用的图像数据，两项服务分别支持产线检测和数据管理。" image="midframe">
+    <a class="button button-outline" href="#industrial-agent">工业智能体 ↓</a>
+    <a class="button button-outline" href="#data-management">数据管理平台 ↓</a>
   </PageHero>
-  <section class="section wrap">
+  <section class="section wrap" id="industrial-agent">
     <Reveal>
-      <p class="eyebrow">工作流程</p>
-      <h2>工业智能体如何质检</h2>
+      <p class="eyebrow">产品与服务 · 01</p>
+      <h2>{products.platformName}</h2>
+      <p class="lead">{products.platformLead}</p>
+      <div class="buttons">
+        <CtaButton source="overview" label="咨询工业智能体" />
+        <a class="text-link" href="#application">查看应用场景 ↓</a>
+      </div>
       <PlatformVisual />
     </Reveal>
   </section>
@@ -29,6 +35,16 @@ import { products } from '../../content/zh';
         <div class="buttons"><CtaButton source="scene" label="咨询检测需求" /></div>
       </Reveal>
     </div>
+  </section>
+  <section id="data-management" class="section wrap">
+    <Reveal>
+      <p class="eyebrow">产品与服务 · 02</p>
+      <h2>数据管理平台</h2>
+      <p class="lead">面向已开通服务的企业，按产品管理质检图像、标注和数据集。工程团队可以从原始图像出发，选取需要的样本，整理后导出。</p>
+      <div class="buttons"><CtaButton source="data-management" label="咨询数据管理平台" /></div>
+      <DataWorkflow />
+      <p class="lead">账号仅由平台超级管理员开通，官网不提供自助开户。首次登录时，请按提示修改密码并绑定邮箱。</p>
+    </Reveal>
   </section>
 </BaseLayout>
 <style>

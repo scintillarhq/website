@@ -25,7 +25,10 @@ export function publicOrigin(name: string, input: string | undefined, release: b
   if (name === 'PUBLIC_IAM_ORIGIN') {
     // The browser and discovery catalog use the same explicit authority.
     // URL normalization alone would silently change abbreviated IPs or ports.
-    const authority = value.slice(value.indexOf('//') + 2).replace(/\/$/, '').toLowerCase()
+    const authority = value
+      .slice(value.indexOf('//') + 2)
+      .replace(/\/$/, '')
+      .toLowerCase()
     const defaultPort = url.protocol === 'https:' ? '443' : '80'
     const canonical =
       authority === url.host || (!url.port && authority === url.hostname + ':' + defaultPort)
@@ -82,6 +85,7 @@ function inquiry(origin: string, notice: string) {
           'home',
           'overview',
           'scene',
+          'data-management',
           'contact',
           'direct',
           'header-index',
@@ -101,7 +105,9 @@ function inquiry(origin: string, notice: string) {
         description: '邮箱或 7 至 15 位电话号码，可有前导加号、空格和连字符。',
       },
       industry: { type: ['string', 'null'], maxLength: 60 },
-      topic: { enum: [null, '', '工业智能体', '手机中框外观缺陷检测', '商务合作', '其他'] },
+      topic: {
+        enum: [null, '', '工业智能体', '手机中框外观缺陷检测', '数据管理平台', '商务合作', '其他'],
+      },
       message: { type: ['string', 'null'], maxLength: 2000 },
       consent: { type: 'boolean', const: true, description: '访客阅读并同意当前隐私告知。' },
       version: { type: 'string', const: notice, description: '当前告知版本。' },
@@ -142,13 +148,15 @@ export function discovery(options: Discovery) {
   const services = [{ title: '星提莱尔官网', origin: site }]
   const iam = publicOrigin('PUBLIC_IAM_ORIGIN', options.publicIAM, release)
   const storage = publicOrigin('PUBLIC_OBJECTSTORE_ORIGIN', options.objectStore, release)
+  const origins = [site, iam, storage].filter(Boolean)
+  if (new Set(origins).size !== origins.length) throw Error('Duplicate public service origin')
   if (iam) services.push({ title: 'IAM 身份与服务选择', origin: iam })
   if (storage) services.push({ title: 'ObjectStorage 数据资产服务', origin: storage })
   const onsite = options.onsite !== false
   const index = [
     '# 星提莱尔官网',
     '',
-    '> 官网提供工业质检产品介绍和业务咨询。人员通过 IAM 登录，使用 HttpOnly 会话 Cookie。客户账号由平台开通，本站不提供公开注册。',
+    '> 官网介绍工业智能体和数据管理平台，提供业务咨询。人员通过 IAM 登录，使用 HttpOnly 会话 Cookie。客户账号由平台开通，本站不提供公开注册。',
     '',
     '本站没有机器业务接口。调用其他服务的机器接口时，服务账号使用 AK/SK 执行 client_credentials 换取 Bearer 访问令牌。不得与人员会话混用。',
     '',
@@ -159,7 +167,7 @@ export function discovery(options: Discovery) {
       site +
       '/inquiry/)：' +
       (onsite
-        ? '同源访客可阅读并同意隐私告知后提交 POST /api/inquiries，无须登录。'
+        ? '同源访客可阅读并同意隐私告知后提交 POST /api/inquiries，无须登录，成功仅返回网页回执编号。'
         : '通过公司邮箱联系。'),
     '- [隐私告知](' + site + '/privacy/)',
     '',
@@ -180,7 +188,7 @@ export function discovery(options: Discovery) {
     openapi: '3.1.0',
     info: {
       title: '星提莱尔官网公开接口',
-      version: '1.0.0',
+      version: '1.1.0',
       description: '公开发现文档和已启用的访客功能均无须账户或授权。本站不提供机器业务接口。',
     },
     servers: [{ url: site }],

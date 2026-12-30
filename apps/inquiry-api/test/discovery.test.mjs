@@ -12,10 +12,16 @@ import { context, message } from './fixture.mjs'
 test('login and discovery share canonical IAM origins and release rules', () => {
   const options = { origin: 'https://site.example.org', notice: 'preview' }
   for (const publicIAM of [
-    'http://127.1', 'http://2130706433', 'http://sub.localhost',
-    'https://iam.example.org:', 'https://iam.example.org:0', 'https://iam.example.org/./',
+    'http://127.1',
+    'http://2130706433',
+    'http://sub.localhost',
+    'https://iam.example.org:',
+    'https://iam.example.org:0',
+    'https://iam.example.org/./',
   ]) {
-    assert.throws(() => discovery({ ...options, publicIAM }), { message: 'Invalid PUBLIC_IAM_ORIGIN' })
+    assert.throws(() => discovery({ ...options, publicIAM }), {
+      message: 'Invalid PUBLIC_IAM_ORIGIN',
+    })
   }
   for (const publicIAM of ['http://localhost:8090', 'https://127.0.0.1', 'https://[::1]']) {
     assert.throws(() => discovery({ ...options, publicIAM, release: true }), {
@@ -39,6 +45,15 @@ const admin = [
   'GET /api/admin/inquiries/:ref',
   'POST /api/admin/inquiries/:ref',
   'POST /api/admin/inquiries/:ref/retry',
+  'POST /api/admin/inquiries/:ref/link',
+  'GET /api/admin/customers',
+  'POST /api/admin/customers',
+  'GET /api/admin/customers/:id',
+  'POST /api/admin/customers/:id',
+  'POST /api/admin/customers/:id/contacts',
+  'GET /api/admin/alerts',
+  'POST /api/admin/alerts/recipients',
+  'POST /api/admin/alerts/rules',
   'GET /api/admin/media',
   'GET /api/admin/media/:id',
   'POST /api/admin/media',
@@ -96,7 +111,7 @@ async function inventory(t, db, opt) {
 function checkContent(path, body) {
   inspect(path, Buffer.from(body), true)
   const sensitive =
-    /\/(?:api\/admin|admin|ready|internal|ops)\b|__Host-|private[_-]?key|client[_-]?secret|access[_-]?token|web[_-]?session|Bearer\s+[\w.+/-]{10,}|https?:\/\/[^/\s]+@/i
+    /\/(?:api\/admin|admin|ready|internal|ops|customers|alerts|notification-recipient|assignee-access|workspace-access)\b|__Host-|private[_-]?key|client[_-]?secret|access[_-]?token|web[_-]?session|Bearer\s+[\w.+/-]{10,}|https?:\/\/[^/\s]+@/i
   assert.ok(!sensitive.test(body), 'Sensitive content in ' + path)
 }
 function checkReferences(value, api) {
@@ -202,6 +217,8 @@ for (const onsite of [true, false])
         },
       ])
       assert.deepEqual(schema.properties.source.enum, Object.keys(actions))
+      assert.ok(schema.properties.topic.enum.includes('数据管理平台'))
+      assert.ok(schema.properties.source.enum.includes('data-management'))
       assert.equal(schema.properties.version.const, opt.notice)
       assert.equal(schema.properties.consent.const, true)
       assert.deepEqual(schema.required.sort(), [

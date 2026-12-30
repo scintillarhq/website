@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -29,6 +30,7 @@ const issuer = createServer((req, res) => {
   res.writeHead(303, { location }).end()
 })
 const opt = {
+  alerts: { mode: 'simulate', key: randomBytes(32) },
   iam: iam.config,
   notice: 'preview',
   days: 180,
@@ -169,11 +171,12 @@ test('admin workflow, untrusted text, private previews, shared replacement and f
   await page.screenshot({ path: join(reports.screenshots, 'dashboard.png') })
   await row.click()
   const detail = page.locator('dialog')
-  await expect(detail).toContainText('自动通知未启用')
+  await expect(detail).toContainText('网页回执')
   await expect(detail.getByRole('button', { name: '重新发送' })).toHaveCount(0)
   await expect(detail.locator('.message')).toHaveText(message().message)
   await expect(detail.locator('.message b')).toHaveCount(0)
   await detail.locator('[name=owner]').selectOption(sales.owner)
+  await detail.locator('[name=department]').fill(sales.department)
   await detail.locator('[name=status]').selectOption('跟进中')
   await input(page, 'due').fill('2029-10-10T12:00')
   await input(page, 'note').fill('下周回访')
@@ -299,7 +302,12 @@ test('staff retries, edit conflicts, late responses and session expiry', async (
     data: message(),
   })
   const { reference } = await response.json()
-  db.run('UPDATE inquiries SET owner=? WHERE ref=?', first.owner, reference)
+  db.run(
+    'UPDATE inquiries SET owner=?,department=? WHERE ref=?',
+    first.owner,
+    first.department,
+    reference,
+  )
   const path = base + '/api/admin/inquiries/' + reference
 
   await page.goto(base + '/admin/')
@@ -422,4 +430,135 @@ test('a pending logout blocks sign-in across a concurrent session expiry', async
   await signIn(page, replacement)
   await page.reload()
   await expect(page.locator('.account')).toContainText('arriving')
+})
+test('keyboard customer correction, linking, assignment and private notification settings', async ({
+  page,
+  request,
+}) => {
+  const sample = message()
+  await request.post(base + '/api/inquiries', { headers: { Origin: base }, data: sample })
+  await page.goto(base + '/admin/')
+  await signIn(page, manager)
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await button('客户管理').click()
+  await page.getByText('新建客户', { exact: true }).press('Enter')
+  await page.getByLabel('公司全称').fill(sample.company)
+  await button('确认建档').press('Enter')
+  await page.getByLabel('联系人姓名').fill(sample.name)
+  await page.getByLabel('电话或邮箱').fill('bad')
+  await page.getByLabel('已向本人确认并取得独立授权').check()
+  await button('添加联系人').click()
+  await expect(page.getByText(/请核实联系方式/)).toBeVisible()
+  await expect(page.getByLabel('联系人姓名')).toHaveValue(sample.name)
+  await page.getByLabel('电话或邮箱').fill(sample.contact)
+  await button('添加联系人').click()
+  await button('更正联系人').click()
+  await page.getByLabel('联系人姓名').fill('更正成员')
+  await page.getByLabel('已向本人确认并取得独立授权').check()
+  await button('保存更正').press('Enter')
+  await expect(page.locator('article')).toContainText('更正成员')
+  await page.screenshot({ path: join(reports.screenshots, 'customers.png'), fullPage: true })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await viewport(page)
+  await button('业务咨询').click()
+  await page.locator('.row').filter({ hasText: sample.company }).first().click()
+  const dialog = page.locator('dialog')
+  await dialog.locator('summary').press('Enter')
+  await dialog.locator('.record').first().click()
+  await dialog.getByLabel('关联联系人').selectOption({ index: 1 })
+  await dialog.getByText('确认关联', { exact: true }).press('Enter')
+  await expect(dialog.locator('summary')).toContainText(sample.company)
+  await dialog.locator('[name=owner]').selectOption(sales.owner)
+  await dialog.locator('[name=department]').fill(sales.department)
+  await dialog.locator('[name=note]').fill('下周回访')
+  await button('保存跟进').click()
+  await expect(dialog.locator('article')).toContainText('下周回访')
+  await button('关闭').click()
+  await page.getByRole('button', { name: /已分派/ }).press('Enter')
+  await page.getByLabel('按部门筛选').fill(sales.department)
+  await button('筛选').click()
+  await expect(page.locator('.row').filter({ hasText: sample.company }).first()).toContainText(
+    'sales',
+  )
+  await button('内部提醒').click()
+  await page.getByLabel('员工 ID').fill(manager.subject)
+  await page.getByLabel('独立通知号码').fill('+12025550123')
+  await button('登记号码').click()
+  await expect(page.getByText(/待核验/)).toBeVisible()
+  await page.getByLabel('独立通知号码').fill('+12025550123')
+  await page.getByLabel('已与员工独立核实', { exact: false }).check()
+  await button('保存核验或换号').click()
+  await page.getByLabel('值班员工').selectOption(manager.subject)
+  await button('添加并启用规则').click()
+  await expect(button('停用规则')).toBeVisible()
+  await viewport(page)
+  await expect(page.locator('body')).not.toContainText('+12025550123')
+  await page.screenshot({ path: join(reports.screenshots, 'alerts.png'), fullPage: true })
+})
+test('service overview, native consultation, source persistence and mail fallback', async ({
+  page,
+  browser,
+}) => {
+  const external = []
+  await page.route('**/*', (route) => {
+    const resource = route.request().url()
+    if (resource.startsWith(base + '/') || !/^https?:/.test(resource)) return route.continue()
+    external.push(new URL(resource).origin)
+    return route.abort()
+  })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(base + '/')
+  await expect(page.locator('.hero')).toContainText('了解产品与服务')
+  await page.screenshot({ path: join(reports.screenshots, 'home.png') })
+  await page.locator('a[href="/products/#data-management"]').press('Enter')
+  await expect(page).toHaveURL(base + '/products/#data-management')
+  const platform = page.locator('#data-management')
+  await expect(platform).toContainText('平台超级管理员')
+  await platform.screenshot({ path: join(reports.screenshots, 'platform.png') })
+  await page.setViewportSize({ width: 360, height: 800 })
+  for (const path of ['/', '/products/', '/about/', '/tech/', '/privacy/', '/inquiry/']) {
+    await page.goto(base + path)
+    await viewport(page)
+    await expect(page.locator('header [data-inquiry]')).toBeVisible()
+  }
+  await page.goto(base + '/products/#data-management')
+  await platform.screenshot({ path: join(reports.screenshots, 'platform-mobile.png') })
+  await platform.locator('[data-inquiry=data-management]').click()
+  await expect(input(page, 'topic')).toHaveValue('数据管理平台')
+  await input(page, 'topic').selectOption('商务合作')
+  await fill(page, message().contact)
+  const button = page.locator('form button')
+  let first
+  await page.route(
+    '**/api/inquiries',
+    (route) => {
+      first = route.request().postDataJSON().id
+      return route.fulfill({ status: 429, json: { error: 'rate_limit' } })
+    },
+    { times: 1 },
+  )
+  await button.press('Enter')
+  await expect(page.locator('form [role=alert]')).toContainText('频繁')
+  await input(page, 'message').fill('new message')
+  await button.press('Enter')
+  const receipt = page.locator('section [role=status]')
+  await expect(receipt).toBeFocused()
+  const ref = await receipt.locator('strong').textContent()
+  const data = db.one('SELECT request,source,topic FROM inquiries WHERE ref=?', ref)
+  expect(data.source).toBe('data-management')
+  expect(data.topic).toBe('商务合作')
+  expect(data.request).not.toBe(first)
+  expect(external).toEqual([])
+  await page.goto(base + '/inquiry/?from=other')
+  await expect(input(page, 'topic')).toHaveValue('')
+  const plain = await browser.newPage({ javaScriptEnabled: false })
+  try {
+    await plain.goto(base + '/products/')
+    await plain.locator('a[href="#industrial-agent"]').click()
+    await expect(plain.locator('#industrial-agent')).toContainText('感知')
+    await plain.locator('a[href="#data-management"]').click()
+    await expect(plain.locator('#data-management')).toContainText('组织数据集')
+  } finally {
+    await plain.close()
+  }
 })

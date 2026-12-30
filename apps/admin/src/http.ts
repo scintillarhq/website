@@ -10,6 +10,9 @@ const errors: Record<string, string> = {
   slot: '媒体位置不匹配',
   size: '文件大小超出限制',
   invalid: '请检查输入内容',
+  assignment: '请检查负责人、主部门和当前权限',
+  verify: '请先独立核验员工本人及通知号码',
+  contact: '请核实联系方式和独立授权',
 }
 
 const fallback = '请求失败，请稍后重试'

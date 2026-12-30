@@ -89,7 +89,7 @@ const meta = {
   version,
   production: prod,
   node: engine,
-  schema: 3,
+  schema: 4,
   slots: slots.length,
   checks: ['check', 'test', 'sites', 'browser', 'artifact inspection'],
 }

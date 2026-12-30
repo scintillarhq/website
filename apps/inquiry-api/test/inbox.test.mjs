@@ -1,21 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { Store } from '../dist/store.js'
+import { DatabaseSync } from 'node:sqlite'
+import { mkdirSync } from 'node:fs'
+import { Store, migrations } from '../dist/store.js'
 import { context, message } from './fixture.mjs'
 
 test('migration, rollback, restart and readiness', async (t) => {
   const { dir, app } = context(t)
   const root = join(dir, 'upgrade')
-  let db = new Store(root)
-  db.db.exec(
-    'ALTER TABLE imports DROP COLUMN original_source; DROP INDEX erased_origin; DROP INDEX delivery_due; DROP TABLE editions;DROP TABLE assets;PRAGMA user_version=1',
-  )
-  db.close()
+  mkdirSync(root)
+  const old = new DatabaseSync(join(root, 'site.sqlite'))
+  old.exec(migrations[0] + 'PRAGMA user_version=1')
+  old.close()
+  assert.throws(() => new Store(root), /offline_migration/)
+  let db
   for (let i = 0; i < 2; i++) {
-    db = new Store(root)
+    db = new Store(root, false, true)
     db.ready()
-    assert.equal(db.one('PRAGMA user_version').user_version, 3)
+    assert.equal(db.one('PRAGMA user_version').user_version, 4)
     db.close()
   }
   assert.throws(() => new Store(join(root, 'site.sqlite', 'blocked')))
@@ -31,6 +34,7 @@ test('public boundary and write limits', async (t) => {
     { consent: false },
     { message: 'x'.repeat(2001) },
     { source: '__proto__' },
+    { topic: 'not-a-service' },
     { version: 'old' },
   ]) {
     const res = await request(url, { ...message(), ...patch })
@@ -79,6 +83,7 @@ test('session expiry, csrf, callback replay, login limit, role visibility, trans
     c = await login('C', 'staff')
   const change = {
     owner: b.owner,
+    department: b.person.department,
     version: 1,
     note: '初次',
     status: '跟进中',

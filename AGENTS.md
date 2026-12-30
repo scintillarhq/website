@@ -2,14 +2,18 @@
 
 This repository uses a **vendor-neutral** agent setup. Do not rely on Cursor-only paths.
 
-## Pull requests and delivery
+## 默认在本地完成
 
-- Start each change from an up-to-date `origin/master` on a topic branch. Use `codex/<topic>` for Codex work. All changes, including docs and rollbacks, go through a PR targeting `master`. Never push to master directly or bypass its rules.
-- After local verification, commit the changes, push with `git push -u origin HEAD`, and open or update the PR. Include verification results and deployment impact. Never stop at a local commit or use CI skip directives in commits or PR titles.
-- After every PR push, monitor remote `Website CI` for the latest PR commit. Fix failures on the topic branch, push again and recheck. Report the PR link and check results, including any blockers.
-- Only when the user has authorized merging the PR, enable GitHub auto-merge with `gh pr merge <number> --auto --squash --match-head-commit <reviewed-head-sha>`. This can merge immediately if all requirements are met. Keep the branch current and let GitHub enforce the required `Website CI` check.
-- After merging, verify `Website CI` and `deliver` for the resulting master SHA in [Actions](https://github.com/scintillarhq/website/actions/workflows/restricted.yml) before merging the next PR. See the [runbook](ops/restricted/README.md).
-- After merge, return a clean worktree to `master` and fast-forward it. The [optional local cleanup task](ops/local/README.md) skips branches checked out in any worktree.
+- 直接在当前工作区开发，保留当前分支和已有改动。完成适用的本地验证、OpenSpec 同步与归档后，报告结果即可。功能、修复、文档和本地回退均遵循此规则。
+- 除非用户明确要求，不创建或切换分支，不执行 fetch 或 pull，不暂存、提交、推送、创建或更新 PR、查询或等待远端 CI、合并或部署。
+- 只执行用户授权范围内的操作。例如仅要求本地提交时，核对并提交本次指定内容，到此结束。
+
+## 仅在明确要求远端交付时
+
+- 向 `master` 交付时，使用跟上最新 `origin/master` 的主题分支，Codex 分支采用 `codex/<topic>`。通过 PR 合并，禁止直推主分支、绕过保护或使用跳过 CI 的指令。
+- 获准创建或更新 PR 时，说明本地验证结果和部署影响。按[受限交付手册](ops/restricted/README.md)核对最新提交的 `Website CI`，在获准范围内修复并复验。
+- 只有用户明确授权合并时，才可合并或开启自动合并。自动合并须锁定已核对的提交，例如 `gh pr merge <number> --auto --squash --match-head-commit <reviewed-head-sha>`。GitHub 仍须强制执行必需检查。
+- 合并后在 [Actions](https://github.com/scintillarhq/website/actions/workflows/restricted.yml) 核对实际主分支提交的 `Website CI` 和 `deliver`，通过后再处理下一次合并。公网发布另行授权。保留当前工作区，[可选的分支清理任务](ops/local/README.md)会跳过在用分支。
 
 ## Code Review Rules
 
@@ -60,7 +64,7 @@ Specs and change artifacts live in `openspec/`. Keep that directory as the share
 
 - 用户已授权在请求范围内自动选取并确认 OpenSpec 推荐项，包括方案选择、阶段推进、规格同步与归档。多个可行选项没有明确推荐时，优先选择符合现有约定、影响范围最小且可回退的方案，简要记录重要决定。
 - 用户明确限定只讨论、只写提案或暂停时，遵守指定边界。缺少无法合理推断的关键信息、存在未授权的破坏性操作或必须获得额外权限时，仅询问必要事项，并继续可独立完成的工作。
-- 自动确认不扩大用户授权范围。提交、推送、PR 和合并仍遵循上方 Pull requests and delivery 规则。
+- 自动确认仅适用于 OpenSpec 在本次请求范围内的操作，不隐含 Git 提交或远端交付授权。
 
 ## 接口与公开发现
 

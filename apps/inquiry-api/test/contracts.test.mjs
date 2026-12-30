@@ -32,20 +32,29 @@ test('admin inquiry responses expose only the intended fields as storage evolves
   for (const table of ['inquiries', 'delivery', 'events', 'users']) {
     db.db.exec(`ALTER TABLE ${table} ADD COLUMN internal_${table} TEXT DEFAULT 'internal'`)
   }
-  fields((await admin('me')).json(), 'name role csrf canMedia canUpdate')
+  fields(
+    (await admin('me')).json(),
+    'name role csrf canMedia canUpdate canCustomers canEditCustomers canAssignCustomers canAlerts canRead',
+  )
   const list = await admin('inquiries')
   assert.equal(list.headers['cache-control'], 'no-store')
   fields(list.json(), 'counts rows total states sources owners')
-  fields(list.json().rows[0], 'ref created company topic status owner source due state masked')
+  fields(
+    list.json().rows[0],
+    'ref created company topic status owner department source due state masked',
+  )
   assert.equal(list.json().rows[0].masked, message().contact[0] + '***')
   assert.ok(!list.body.includes(message().contact))
 
   const detail = (await admin(path)).json()
   fields(
     detail,
-    'ref created source name company contact industry topic message consent notice owner status due version state attempt next history',
+    'ref created source name company contact industry topic message consent notice owner department status due version state attempt next history',
   )
-  fields(detail.history[0], 'ref actor at note status owner due')
+  fields(
+    detail.history[0],
+    'ref actor at note status owner department previous_owner previous_department due',
+  )
   assert.equal(detail.contact, message().contact)
   assert.equal(detail.state, 'failed')
   assert.equal(detail.version, 2)
@@ -74,11 +83,17 @@ test('staff filters preserve the owner scope and failed writes roll back with no
   const visible = await submit()
   const hidden = await submit({ ...message(), company: 'Hidden' })
   const path = 'inquiries/' + visible
-  const update = { owner: staff.owner, version: 1, status: '跟进中', due: Date.now() - 1000 }
+  const update = {
+    owner: staff.owner,
+    department: staff.person.department,
+    version: 1,
+    status: '跟进中',
+    due: Date.now() - 1000,
+  }
   assert.equal((await admin(path, update)).statusCode, 200)
   for (const query of ['view=pending', 'search=Hidden', 'owner=A', 'source=home']) {
     const list = (await staff('inquiries?' + query)).json()
-    assert.deepEqual(list.counts, { total: 1, pending: 0, mine: 1, overdue: 1 })
+    assert.deepEqual(list.counts, { total: 1, pending: 0, assigned: 1, mine: 1, overdue: 1 })
     assert.deepEqual(list.owners, [staff.owner])
     assert.deepEqual(list.rows, [])
     assert.equal(list.total, 0)

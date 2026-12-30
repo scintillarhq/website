@@ -1,6 +1,6 @@
 # 参与官网开发
 
-使用 [CI 指定的 Node.js](apps/inquiry-api/.nvmrc) 和配套 npm。所有应用在同一仓库，但各自维护依赖和锁文件。从最新的 `origin/master` 创建主题分支。先阅读[协作规则](AGENTS.md)，核对[架构与请求时序](docs/website-architecture.md)及适用的 [OpenSpec](openspec/specs/)。
+使用 [CI 指定的 Node.js](apps/inquiry-api/.nvmrc) 和配套 npm。所有应用在同一仓库，但各自维护依赖和锁文件。默认直接在当前工作区开发，保留已有分支和改动。先阅读[协作规则](AGENTS.md)，核对[架构与请求时序](docs/website-architecture.md)及适用的 [OpenSpec](openspec/specs/)。
 
 ## 按改动选择入口
 
@@ -35,11 +35,13 @@ node ../../ops/restricted/fixture.cjs
 npm run release
 cd ../..
 python3 -B -m unittest discover -s ops/restricted -v
-git diff --cached --check
+git diff --check
 ```
 
 [咨询服务说明](apps/inquiry-api/README.md)列出单独复验命令。演练验证两种咨询方式、登录预览、浏览器流程及制品。接收器约定的运行时、依赖、存储和媒体位置需要独立兼容方案。不要提交本地库、客户详情、凭据、原始日志或私有素材。
 
-## 提交
+## 完成本地验证
 
-核对暂存清单和规格归档。执行 `git push -u origin HEAD`，向 `master` 创建 PR，列出复验范围与部署影响。按最新提交跟踪 [Website CI](https://github.com/scintillarhq/website/actions/workflows/restricted.yml)。失败时在原主题分支修复并复验。合并需单独授权。
+按[协作规则](AGENTS.md)完成本地检查和 OpenSpec 归档，说明修改及验证结果。默认不新建或切换分支、不拉取更新、不暂存、提交、推送、创建 PR 或查询远端 CI。用户只要求本地提交时，核对暂存范围和 `git diff --cached --check` 后提交指定内容。
+
+仅在明确要求远端交付时，按[受限交付手册](ops/restricted/README.md)准备主题分支和面向 `master` 的 PR，核对必需检查。合并仍需单独授权。

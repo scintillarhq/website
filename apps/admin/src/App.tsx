@@ -4,6 +4,8 @@ import type { Member } from '../../contracts/admin'
 import { createAdminApi, errorMessage, login, restoreMember, type AdminApi } from './api'
 import { Brand, Login } from './session/Login'
 import { Inbox } from './inquiries/Inbox'
+import { Customers } from './sales/Customers'
+import { Alerts } from './sales/Alerts'
 import { Media } from './media/Media'
 
 export function App() {
@@ -82,20 +84,26 @@ type DashboardProps = {
 }
 
 function Dashboard({ api, onLogout, busy, error }: DashboardProps) {
-  const [media, setMedia] = useState(false)
+  const tabs = [
+    ['业务咨询', api.canRead],
+    ['客户管理', api.canCustomers],
+    ['内部提醒', api.canAlerts],
+    ['媒体管理', api.canMedia],
+  ] as const
+  const [tab, setTab] = useState<string | undefined>(() => tabs.find((t) => t[1])?.[0])
 
   return (
     <>
       <header>
         <Brand />
         <nav>
-          <button aria-pressed={!media} onClick={() => setMedia(false)}>
-            业务咨询
-          </button>
-          {api.canMedia && (
-            <button aria-pressed={media} onClick={() => setMedia(true)}>
-              媒体管理
-            </button>
+          {tabs.map(
+            ([name, show]) =>
+              show && (
+                <button key={name} aria-pressed={name === tab} onClick={() => setTab(name)}>
+                  {name}
+                </button>
+              ),
           )}
         </nav>
         <div className="account">
@@ -107,7 +115,10 @@ function Dashboard({ api, onLogout, busy, error }: DashboardProps) {
       </header>
       <main>
         <p role="alert">{error}</p>
-        {media ? <Media api={api} /> : <Inbox api={api} />}
+        {tab === '业务咨询' && api.canRead && <Inbox api={api} />}
+        {tab === '媒体管理' && api.canMedia && <Media api={api} />}
+        {tab === '客户管理' && api.canCustomers && <Customers api={api} />}
+        {tab === '内部提醒' && api.canAlerts && <Alerts api={api} />}
       </main>
     </>
   )

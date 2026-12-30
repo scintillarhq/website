@@ -1,3 +1,4 @@
+import { verifySite } from './site-check.js'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -10,6 +11,11 @@ import { reconcile, active } from './library.js'
 
 export async function start() {
   const opt = config()
+  if (opt.release)
+    verifySite(
+      { ...opt, origin: process.env.PUBLIC_SITE_ORIGIN! },
+      process.env.SITE_STATIC_ROOT || (opt.onsite ? '../site' : '../legacy'),
+    )
   const root = dataRoot()
   requireThat(
     existsSync(join(root, 'site.sqlite')) && !existsSync(join(root, 'ISOLATED')),

@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { runNpm } from './npm.mjs'
 import { slots, verifySlots } from '../dist/slots.js'
+import { verifySite } from '../dist/site-check.js'
 import { discovery } from '../dist/discovery.js'
 import { paths } from './check.mjs'
 
@@ -10,7 +18,7 @@ const web = realpathSync('../web')
 const fixture = process.argv.includes('--test')
 const routes = [
   ['首页', 'index', ['home']],
-  ['产品', 'products', ['overview', 'scene']],
+  ['产品', 'products', ['overview', 'scene', 'data-management']],
   ['团队', 'tech', []],
   ['联系', 'about', ['contact']],
   ['咨询', 'inquiry', []],
@@ -110,7 +118,8 @@ function checkLogin(html, origin) {
 }
 
 function checkLayout(html, env) {
-  for (const title of ['首页', '智能体', '关于我们', '联系我们']) assert.ok(html.includes(title))
+  for (const title of ['首页', '产品与服务', '关于我们', '联系我们'])
+    assert.ok(html.includes(title))
   checkLogin(html, env.PUBLIC_IAM_ORIGIN?.trim())
 
   const footer = html.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1] ?? ''
@@ -161,17 +170,41 @@ function buildSite(name, live, settings) {
     const file = join(output, path === 'index' ? '' : path, 'index.html')
     const html = readFileSync(file, 'utf8')
     checkLayout(html, env)
+    if (path === 'index' || path === 'products') {
+      for (const anchor of ['industrial-agent', 'data-management']) {
+        assert.ok(
+          html.includes('href="' + (path === 'index' ? '/products/' : '') + '#' + anchor + '"'),
+        )
+        if (path === 'products') assert.ok(html.includes('id="' + anchor + '"'))
+      }
+      assert.ok(html.includes('数据管理平台操作示意'))
+    }
     checkActions(html, path, actions, live)
     checkForm(html, path, live)
     pages[label] = html
   }
   verifySlots(pages, live)
+  const config = {
+    origin: env.PUBLIC_SITE_ORIGIN,
+    publicIAM: env.PUBLIC_IAM_ORIGIN,
+    objectStore: env.PUBLIC_OBJECTSTORE_ORIGIN,
+    release: !fixture,
+    onsite: live,
+    notice: env.PUBLIC_NOTICE_VERSION?.trim() || 'preview',
+    days: Number(env.PUBLIC_RETENTION_DAYS || 180),
+  }
+  verifySite(config, output)
+  assert.throws(() => verifySite({ ...config, onsite: !live }, output))
+  assert.throws(() => verifySite({ ...config, days: config.days + 1 }, output))
+  assert.throws(() => verifySite({ ...config, notice: 'mismatch' }, output))
+
   console.log('Checked ' + name + ' / ' + routes.length + ' pages / ' + slots.length + ' files')
 }
 
 if (fixture) {
   runWeb(['test'], buildEnvironment(false), 'inherit')
   assertReleaseRejected({ PUBLIC_ICP: ' ' }, /Missing verified PUBLIC_ICP/)
+  assertReleaseRejected({ PUBLIC_INQUIRY_MODE: '' }, /Missing PUBLIC_INQUIRY_MODE/)
   const notice = {
     PUBLIC_ICP: '测试ICP备00000000号-0',
     PUBLIC_APPROVED: 'yes',

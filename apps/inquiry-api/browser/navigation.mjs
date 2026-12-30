@@ -25,7 +25,7 @@ export async function checkCustomerLogin(browser, origin, javaScriptEnabled) {
       const nav = header.getByRole('navigation', { name: mobile ? '移动导航' : '主导航' })
       await expect(nav.getByRole('link')).toHaveCount(4)
       const active = nav.locator('[aria-current="page"]')
-      await expect(active).toHaveText('智能体')
+      await expect(active).toHaveText('产品与服务')
       await expect(login).toHaveCount(1)
       await expect(login).toHaveAttribute('href', issuer)
       await expect(login).toHaveAttribute('referrerpolicy', 'no-referrer')

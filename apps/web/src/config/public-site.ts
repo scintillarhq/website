@@ -28,8 +28,9 @@ export function publicSite(env: PublicSiteEnv) {
     throw new Error('Invalid PUBLIC_RETENTION_DAYS');
   }
   if (release) {
+    if (!env.PUBLIC_INQUIRY_MODE) throw new Error('Missing PUBLIC_INQUIRY_MODE');
     if (!icp || !/ICP备\d+号-\d+/.test(icp)) throw new Error('Missing verified PUBLIC_ICP');
-    if (onsite && (!approved || notice === 'preview' || !env.PUBLIC_RETENTION_DAYS)) {
+    if (!approved || notice === 'preview' || !env.PUBLIC_RETENTION_DAYS || !/^[a-zA-Z0-9._-]{1,64}$/.test(notice)) {
       throw new Error('Missing approved notice and retention');
     }
   }

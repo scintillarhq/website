@@ -1,15 +1,32 @@
+import { isDeepStrictEqual } from 'node:util'
 import { createHash, randomBytes } from 'node:crypto'
 import { requireThat, type Store } from './store.js'
 
-const uuid = (v: unknown): v is string =>
+export const uuid = (v: unknown): v is string =>
   typeof v === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v)
 const opaque = (v: unknown): v is string =>
   typeof v === 'string' && /^[A-Za-z0-9._~-]{1,256}$/.test(v)
 
 export type StaffIAM = { issuer: string; client: string; secret: string; tenant: string }
 export type Login = { state: string; verifier: string; expires: number }
-export type Staff = { subject: string; username: string; context: string; webSession: string }
-export type Resource = { type: 'inquiry' | 'media'; id: string }
+export type Staff = {
+  subject: string
+  username: string
+  context: string
+  webSession: string
+  grant?: string
+  epoch?: number
+}
+export type Kind = 'inquiry' | 'customer'
+export type Resource = {
+  type: Kind | 'media' | 'list' | 'tenant'
+  id: string
+  owner_id?: string
+  department_id?: string
+  target_owner_id?: string
+  target_department_id?: string
+}
+export type Scope = { all: boolean; self: boolean; departments: string[] }
 
 export function staffConfig(env: NodeJS.ProcessEnv, origin: string): StaffIAM | undefined {
   const {
@@ -92,7 +109,8 @@ async function post(
       const { value, done } = await reader.read()
       if (done) break
       size += value.byteLength
-      if (size > 65536) throw Error('iam_invalid')
+      if (size > (path === '/internal/v1/workspace-access' ? 262144 : 65536))
+        throw Error('iam_invalid')
       chunks.push(value)
     }
   } finally {
@@ -132,7 +150,7 @@ export async function exchange(
     data.audience === 'website' &&
       data.principal_type === 'internal' &&
       data.tenant_id === config.tenant &&
-      data.scope === '*' &&
+      data.scope === 'workspace' &&
       uuid(data.sub) &&
       uuid(data.context_id) &&
       opaque(data.web_session) &&
@@ -150,48 +168,108 @@ export async function exchange(
   }
 }
 
-export async function allowed(
+export async function permission(
   config: StaffIAM,
   staff: Staff,
   resource: Resource,
-  actions: string[],
-) {
-  const result = await post(
-    config,
-    '/internal/v1/authorize-batch',
-    {
-      credential_type: 'session',
-      context_id: staff.context,
-      application: 'website',
-      tenant_id: config.tenant,
-      resource,
-      actions: actions.map((action) => 'website.' + action),
-    },
-    staff.webSession,
-  )
+  ...actions: string[]
+): Promise<Scope | null> {
+  const request = {
+    application: 'website',
+    tenant_id: config.tenant,
+    context_id: staff.context,
+    principal_id: staff.subject,
+    resource,
+    actions: actions.map((a) => 'website.' + a),
+  }
+  const decision = await post(config, '/internal/v1/workspace-access', request, staff.webSession)
+  requireThat(opaque(decision.decision_id), 'unavailable', 503)
+  if (decision.allowed === false && decision.reason === 'ACCESS_DENIED') return null
   requireThat(
-    opaque(result.decision_id) &&
-      typeof result.allowed === 'boolean' &&
-      Array.isArray(result.results) &&
-      result.results.length === actions.length &&
-      result.results.every((v) => typeof v === 'boolean') &&
-      result.allowed === result.results.every(Boolean),
-    'unavailable',
-    503,
-  )
-  if (!result.allowed) return false
-  requireThat(
-    result.application === 'website' &&
-      result.principal_type === 'internal' &&
-      result.principal_id === staff.subject &&
-      result.tenant_id === config.tenant &&
-      result.home_tenant_id === config.tenant &&
-      result.scope === '*' &&
-      uuid(result.grant_id),
+    decision.allowed === true &&
+      decision.application === 'website' &&
+      decision.principal_type === 'internal' &&
+      decision.principal_id === staff.subject &&
+      decision.context_id === staff.context &&
+      decision.tenant_id === config.tenant &&
+      decision.home_tenant_id === config.tenant &&
+      !('scope' in decision) &&
+      uuid(decision.grant_id) &&
+      typeof decision.version === 'number' &&
+      Number.isSafeInteger(decision.version) &&
+      decision.version > 0 &&
+      isDeepStrictEqual(resource, decision.resource) &&
+      Array.isArray(decision.results) &&
+      decision.results.length === actions.length,
     'unauthorized',
     403,
   )
-  return true
+  const scope: Scope = { all: false, self: false, departments: [] }
+  for (const [i, result] of decision.results.entries()) {
+    requireThat(
+      result?.action === request.actions[i] &&
+        Array.isArray(result.matches) &&
+        result.matches.length > 0,
+      'unavailable',
+      503,
+    )
+    const IDs = new Set<string>()
+    let from = false,
+      to = false
+    const moving = resource.type !== 'list' && actions[i].endsWith('.assign')
+    for (const item of result.matches) {
+      requireThat(uuid(item?.id) && !IDs.has(item.id), 'unavailable', 503)
+      IDs.add(item.id)
+      const { scope: rule, value } = item
+      if (rule === 'all' && value === '*') {
+        scope.all = true
+        from = to = true
+        continue
+      }
+      requireThat(
+        (resource.type === 'list' || resource.type === 'inquiry' || resource.type === 'customer') &&
+          ((rule === 'self' && value === staff.subject) || (rule === 'department' && uuid(value))),
+        'unavailable',
+        503,
+      )
+      const applies = (owner?: string, dept?: string) =>
+        !!owner && value === (rule === 'self' ? owner : dept)
+      const source = resource.type === 'list' || applies(resource.owner_id, resource.department_id)
+      const target = moving && applies(resource.target_owner_id, resource.target_department_id)
+      requireThat(source || target, 'unavailable', 503)
+      from ||= source
+      to ||= target
+      if (rule === 'self') scope.self = true
+      else if (!scope.departments.includes(value)) scope.departments.push(value)
+    }
+    requireThat(from && (!moving || to), 'unauthorized', 403)
+  }
+  // Pin the authority established at login. Never combine decisions across epochs.
+  requireThat(
+    !staff.grant || (staff.grant === decision.grant_id && staff.epoch === decision.version),
+    'unauthorized',
+    401,
+  )
+  staff.grant = decision.grant_id
+  staff.epoch = decision.version
+  return scope
+}
+
+export async function eligible(
+  config: StaffIAM,
+  principal: string,
+  purpose: Kind | 'new_inquiry' | 'follow_up',
+  department?: string,
+) {
+  const assigning = purpose === 'customer' || purpose === 'inquiry'
+  requireThat(uuid(principal) && (purpose === 'new_inquiry' ? !department : uuid(department)))
+  const result = await post(
+    config,
+    assigning ? '/internal/v1/assignee-access' : '/internal/v1/notification-recipient',
+    { tenant_id: config.tenant, principal_id: principal, purpose, department_id: department },
+  )
+  requireThat(opaque(result.decision_id) && typeof result.allowed === 'boolean', 'unavailable', 503)
+  return result.allowed
 }
 
 export async function logout(config: StaffIAM, staff: Staff) {

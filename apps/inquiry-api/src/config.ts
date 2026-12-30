@@ -1,3 +1,4 @@
+import { alertConfig } from './alerts.js'
 import { staffConfig, type StaffIAM } from './accounts.js'
 import { isAbsolute, resolve } from 'node:path'
 import { requireThat, type Options } from './store.js'
@@ -13,12 +14,40 @@ export function config(
     url.origin === origin && (url.protocol === 'https:' || url.hostname === 'localhost'),
     'origin',
   )
+  const adminOnly = env.SITE_AUDIENCE === 'admin'
+  const visitorOnly = env.SITE_AUDIENCE === 'visitor'
+  requireThat(!env.SITE_AUDIENCE || adminOnly || visitorOnly, 'audience')
+  if (visitorOnly)
+    requireThat(
+      !env.IAM_CLIENT_ID &&
+        !env.IAM_CLIENT_SECRET &&
+        !env.IAM_PLATFORM_TENANT_ID &&
+        !env.IAM_ISSUER,
+      'iam_settings',
+    )
+  if (adminOnly) {
+    const site = env.PUBLIC_SITE_ORIGIN
+    requireThat(
+      site &&
+        site !== origin &&
+        site.startsWith('https://') &&
+        new URL(site).origin === site &&
+        origin.startsWith('https://'),
+      'site_origin',
+    )
+  }
   const days = Number(env.PUBLIC_RETENTION_DAYS || 180),
     notice = env.PUBLIC_NOTICE_VERSION || 'preview'
   requireThat(Number.isSafeInteger(days) && days > 0, 'retention')
-  if (url.protocol === 'https:')
+  if (url.protocol === 'https:' || env.PUBLIC_RELEASE === 'yes')
     requireThat(
-      env.PUBLIC_RETENTION_DAYS &&
+      url.protocol === 'https:' &&
+        env.PUBLIC_RELEASE === 'yes' &&
+        env.PUBLIC_APPROVED === 'yes' &&
+        (adminOnly || env.PUBLIC_SITE_ORIGIN === origin) &&
+        env.PUBLIC_INQUIRY_MODE &&
+        /^[a-zA-Z0-9._-]{1,64}$/.test(notice) &&
+        env.PUBLIC_RETENTION_DAYS &&
         env.DATA_DIR &&
         isAbsolute(env.DATA_DIR) &&
         notice.trim() &&
@@ -30,8 +59,14 @@ export function config(
     !env.PUBLIC_INQUIRY_MODE || ['onsite', 'legacy'].includes(env.PUBLIC_INQUIRY_MODE),
     'mode',
   )
-  requireThat(!env.PUBLIC_SITE_ORIGIN || env.PUBLIC_SITE_ORIGIN === origin, 'site_origin')
+  requireThat(
+    adminOnly || !env.PUBLIC_SITE_ORIGIN || env.PUBLIC_SITE_ORIGIN === origin,
+    'site_origin',
+  )
   return {
+    adminOnly,
+    visitorOnly,
+    alerts: alertConfig(env, origin),
     iam: staffConfig(env, origin),
     onsite: env.PUBLIC_INQUIRY_MODE !== 'legacy',
     publicIAM: env.PUBLIC_IAM_ORIGIN,

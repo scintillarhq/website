@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import copy
 import json
 import os
@@ -81,7 +83,7 @@ class Delivery(unittest.TestCase):
             obj["files"][path] = obj["files"]["admin/main.js"]
             with self.assertRaisesRegex(ValueError, "path"):
                 validate(json.dumps(obj).encode(), self.folder)
-        for path, reason in (("service/package-lock.json", "manual"), ("meta/version.json", "mode")):
+        for path, reason in (("service/package-lock.json", "manual"), ("service/dist/sales-schema.js", "manual"), ("service/dist/store.js", "manual"), ("meta/version.json", "mode")):
             obj = copy.deepcopy(self.obj)
             obj["files"][path] = obj["files"]["service/package.json"]
             with self.assertRaises((ValueError, KeyError)):
@@ -90,6 +92,31 @@ class Delivery(unittest.TestCase):
         obj["files"]["admin/main.js"][0] = "0" * 64
         with self.assertRaisesRegex(ValueError, "digest"):
             validate(json.dumps(obj).encode(), self.folder)
+
+    def test_host_boundary_and_schema(self):
+        # A new package offered to an older, pre-migration baseline must fail before switching.
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline = Path(tmp)
+            for name in ('service/package.json', 'service/package-lock.json', 'service/.nvmrc',
+                         'service/dist/store.js', 'service/dist/slots.js', 'service/dist/sales-schema.js'):
+                path = baseline / name
+                path.parent.mkdir(exist_ok=True, parents=True)
+                path.write_bytes((self.folder / name).read_bytes())
+            for name in ('store.js', 'slots.js', 'sales-schema.js'):
+                path = baseline / 'service/dist' / name
+                previous = path.read_bytes()
+                path.write_bytes(b'previous')
+                with self.assertRaisesRegex(ValueError, 'manual'):
+                    validate(self.raw, baseline)
+                path.write_bytes(previous)
+        old = copy.deepcopy(self.obj)
+        meta = json.loads((self.folder / 'meta/version.json').read_bytes())
+        meta['schema'] = 3
+        data = json.dumps(meta).encode()
+        old['files']['meta/version.json'] = [hashlib.sha256(data).hexdigest(),
+                                             base64.b64encode(data).decode()]
+        with self.assertRaisesRegex(ValueError, 'mode'):
+            validate(json.dumps(old).encode(), self.folder)
 
     def test_command_restriction(self):
         for command in ("probe", "id", "", "deliver; echo unexpected", "deliver"):

@@ -2,7 +2,14 @@ export const slots = [
   ['images/hero-poster.jpg', '首屏海报', '首页 · 影片海报'],
   ['videos/hero.mp4', '首页影片', '首页 · 第 1 幅'],
   ['images/optics.webp', '光学检测', '首页 · 第 2 幅'],
-  ['images/midframe.webp', '手机中框', '首页 · 第 3 幅', '首页 · 判断', '产品 · 页头', '产品 · 判断'],
+  [
+    'images/midframe.webp',
+    '手机中框',
+    '首页 · 第 3 幅',
+    '首页 · 判断',
+    '产品 · 页头',
+    '产品 · 判断',
+  ],
   ['images/inspection.webp', '质检相机', '首页 · 感知', '产品 · 感知'],
   [
     'images/assembly.webp',
@@ -43,8 +50,9 @@ export function verifySlots(pages: Record<string, string>, live: boolean, list =
 }
 export const actions: Record<string, string> = {
   home: '首页 · 给我们留言',
-  overview: '产品 · 咨询产品',
+  overview: '产品 · 咨询工业智能体',
   scene: '产品 · 咨询检测需求',
+  'data-management': '产品 · 咨询数据管理平台',
   contact: '联系 · 给我们留言',
   direct: '直接访问',
   ...Object.fromEntries(

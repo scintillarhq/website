@@ -14,7 +14,9 @@ import { blob } from './assets.js'
 import { activate, edition, manifest, reconcile } from './library.js'
 import { files } from './slots.js'
 
-type Decision = { ref: string; origin: string | null; at: number }
+const retained = { customer: 'customers', contact: 'contacts', recipient: 'recipients' } as const
+type Entity = keyof typeof retained
+type Decision = { kind?: Entity; ref: string; origin: string | null; at: number }
 export function journal(s: Store) {
   return join(s.root, 'deletions.ndjson')
 }
@@ -26,6 +28,21 @@ export function initializeJournal(s: Store) {
 }
 function remove(s: Store, d: Decision) {
   s.run('INSERT OR IGNORE INTO erased VALUES(?,?,?)', d.ref, d.origin, d.at)
+  if (d.kind) {
+    const column = d.kind === 'recipient' ? 'principal' : 'id'
+    const timestamp = d.kind === 'recipient' ? 'updated' : 'created'
+    if (d.kind === 'recipient')
+      s.run(
+        "UPDATE alerts SET state='cancelled',reason='removed' WHERE principal=? AND state IN ('pending','checking','paused')",
+        d.ref,
+      )
+    s.run(
+      'DELETE FROM ' + retained[d.kind] + ' WHERE ' + column + '=? AND ' + timestamp + '<=?',
+      d.ref,
+      d.at,
+    )
+    return
+  }
   s.run(
     'DELETE FROM inquiries WHERE ref=? OR ref IN (SELECT ref FROM imports WHERE origin=?)',
     d.ref,
@@ -47,6 +64,23 @@ export function erase(s: Store, ref: string) {
     return { erased: 1 }
   })
 }
+export function eraseEntity(s: Store, kind: string, ref: string) {
+  requireThat(Object.hasOwn(retained, kind) && existsSync(journal(s)), 'record_or_ledger_missing')
+  const entity = kind as Entity
+  return s.tx(() => {
+    const key = kind === 'recipient' ? 'principal' : 'id'
+    requireThat(
+      s.one('SELECT 1 FROM ' + retained[entity] + ' WHERE ' + key + '=?', ref),
+      'missing',
+      404,
+    )
+    const decision = { kind: entity, ref, origin: null, at: Date.now() }
+    appendFileSync(journal(s), JSON.stringify(decision) + '\n', { flush: true })
+    remove(s, decision)
+    s.audit('operator', 'erase.' + kind, ref)
+    return { erased: 1 }
+  })
+}
 export function expire(s: Store, days: number, now = Date.now()) {
   requireThat(Number.isSafeInteger(days) && days > 0, 'retention')
   const rows = s.all<{ ref: string }>(
@@ -54,6 +88,17 @@ export function expire(s: Store, days: number, now = Date.now()) {
     now - days * day,
   )
   for (const row of rows) erase(s, row.ref)
+  for (const kind of ['contact', 'customer', 'recipient'] as const) {
+    const key = kind === 'recipient' ? 'principal' : 'id'
+    const timestamp = kind === 'recipient' ? 'updated' : 'created'
+    const records = s.all<{ id: string }>(
+      'SELECT ' + key + ' id FROM ' + retained[kind] + ' WHERE expires<=? OR ' + timestamp + '<=?',
+      now,
+      now - days * day,
+    )
+    for (const { id } of records) eraseEntity(s, kind, id)
+  }
+  s.run('DELETE FROM alerts WHERE expires<=?', now - days * day)
   return { expired: rows.length }
 }
 export function replay(s: Store) {
@@ -65,6 +110,7 @@ export function replay(s: Store) {
       const d: Decision = JSON.parse(line)
       requireThat(
         /^[a-f0-9-]{36}$/.test(d.ref) &&
+          (d.kind === undefined || Object.hasOwn(retained, d.kind)) &&
           Number.isSafeInteger(d.at) &&
           (d.origin === null || /^[a-f0-9]{64}$/.test(d.origin)),
         'invalid_journal',
@@ -87,6 +133,14 @@ const tables = [
   'erased',
   'assets',
   'editions',
+  'customers',
+  'contacts',
+  'links',
+  'recipients',
+  'alert_rules',
+  'alerts',
+  'alert_attempts',
+  'alert_policy',
 ]
 const sha = (path: string) => hash(readFileSync(path))
 function inventory(s: Store) {
@@ -171,6 +225,12 @@ export function restore(root: string, destination: string, latestJournal: string
     )
     copyAssets(db, root, false, saved.assets)
     db.run('DELETE FROM sessions')
+    db.run("UPDATE alert_policy SET mode='off',paused=1,generation=generation+1")
+    db.run(
+      "UPDATE alerts SET state=CASE WHEN state='sending' THEN 'unknown' ELSE 'cancelled' END,reason='restored' WHERE state IN ('pending','paused','checking','sending')",
+    )
+    db.run('UPDATE recipients SET verified=NULL,version=version+1')
+    db.run('UPDATE alert_rules SET enabled=0,version=version+1')
     copyFileSync(latestJournal, journal(db), constants.COPYFILE_EXCL)
     replay(db)
     expire(db, days)

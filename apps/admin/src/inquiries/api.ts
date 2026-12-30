@@ -4,6 +4,7 @@ import type { Request } from '../http'
 type FollowUpInput = {
   version: number
   owner: string | null
+  department: string | null
   status: string
   note: string
   due: number | null
@@ -21,6 +22,10 @@ export function inquiryRequests(request: Request) {
     },
     detail: (ref: string, signal?: AbortSignal) =>
       request<InquiryDetail>(inquiryPath(ref), { signal }),
+    assign: (
+      ref: string,
+      data: { version: number; owner: string | null; department: string | null },
+    ) => request(inquiryPath(ref), { data }),
     followUp: (ref: string, data: FollowUpInput) => request(inquiryPath(ref), { data }),
   }
 }

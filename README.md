@@ -4,6 +4,8 @@
 
 本仓库包含 [Scintillar 官网](https://www.scintillar.cn)、访客咨询服务和内部管理中心。访客通过官网提交咨询，团队在管理中心跟进。
 
+[官网与咨询管理产品白皮书](docs/product-whitepaper.md)介绍访客收件、销售分派、客户关联与试点验收。
+
 [总体设计、接口与用例时序图](docs/website-architecture.md) · [查看 PR 检查](https://github.com/scintillarhq/website/actions/workflows/restricted.yml?query=event%3Apull_request) · [部署与回退](ops/restricted/README.md) · [协作规则](AGENTS.md)
 
 ## 本地预览官网
@@ -47,7 +49,9 @@ npm run dev --prefix apps/web -- --background
 
 ## 提交与交付
 
-所有修改（包括文档和回退）都从最新的 `origin/master` 创建主题分支。功能和缺陷修复按 [OpenSpec 流程](AGENTS.md#openspec)执行。完成本地验证后，用 `git push -u origin HEAD` 推送分支，创建或更新目标为 `master` 的 PR，并说明验证结果和部署影响。
+默认直接在当前工作区按 [OpenSpec 流程](AGENTS.md#openspec)完成开发、本地验证和归档。无需新建分支、拉取远端、提交、推送、创建 PR 或检查远端 CI。
+
+仅在用户明确要求远端交付时，按[协作规则](AGENTS.md)使用主题分支，向 `master` 提交 PR。远端检查和合并保护如下。
 
 | 阶段 | 如何确认结果 |
 | --- | --- |

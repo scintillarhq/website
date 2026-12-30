@@ -19,7 +19,7 @@ PAGES = ("", "about/", "tech/", "products/", "inquiry/", "privacy/")
 DISCOVERY = {"llms.txt": "text/plain", "openapi.json": "application/json",
              ".well-known/api-catalog": "application/linkset+json"}
 FIXED = {"service/package.json", "service/package-lock.json", "service/.nvmrc",
-         "service/dist/store.js", "service/dist/slots.js"}
+         "service/dist/store.js", "service/dist/sales-schema.js", "service/dist/slots.js"}
 REQUIRED = FIXED | {"site/" + p + "index.html" for p in PAGES} | {
     "admin/index.html", "admin/main.js", "admin/main.css", "service/dist/server.js",
     "service/dist/ops.js", "meta/version.json"} | {"site/" + p for p in DISCOVERY}
@@ -60,7 +60,7 @@ def validate(raw, baseline):
     meta = json.loads(files["meta/version.json"], object_pairs_hook=unique)
     require(meta["production"] is False and re.fullmatch("rehearsal-[a-f0-9]{16}", meta["version"])
             and meta["node"] == files["service/.nvmrc"].decode().strip()
-            and meta["schema"] == 3 and meta["slots"] == 11, "mode")
+            and meta["schema"] == 4 and meta["slots"] == 11, "mode")
     require(b'/inquiry/?from=home' in files["site/index.html"]
             and b'action="/api/inquiries"' in files["site/inquiry/index.html"], "inquiry")
     api = json.loads(files["site/openapi.json"], object_pairs_hook=unique)

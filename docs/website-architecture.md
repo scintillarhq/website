@@ -2,7 +2,7 @@
 
 本文描述官网、咨询服务和员工管理中心。受限站自动交付和公网生产上线各有独立的验收流程。示例使用合成数据，图表采用 Mermaid。
 
-**一条咨询怎样到达跟进人手中？** 访客从产品页进入站内表单并提交。服务将咨询写入 SQLite，返回咨询编号。新咨询处于「待处理」状态，负责人为空。管理员在收件箱分派后，业务成员才能看到分给自己的咨询并追加跟进记录。当前没有自动通知，团队需要主动查看收件箱。
+**一条咨询怎样到达跟进人手中？** 访客在官网提交需求，SQLite 事务提交后页面返回编号。新咨询归入全域人员可见的待处理队列。获准员工核实企业和联系人，再按实际主部门分派和跟进。内部提醒默认关闭，启用后由独立任务只提醒指定在岗员工。访客不会收到自动短信或邮件。
 
 [总体设计](#总体设计) · [官网浏览](#官网浏览) · [接口约定](#接口约定) · [访客咨询](#访客咨询) · [登录与会话](#登录与会话) · [分派与跟进](#分派与跟进) · [媒体管理](#媒体管理) · [存储与恢复](#存储与恢复) · [构建与交付](#构建与交付)
 
@@ -31,8 +31,8 @@ flowchart TB
 | 使用者 | 入口 | 能力和范围 |
 | --- | --- | --- |
 | 访客 | 六个官网页面 | 浏览公司与产品，选择邮箱联系或在站内版提交咨询。编号用于后续沟通，没有公开查单接口 |
-| 业务成员 `staff` | `/admin/` | 查看、筛选、跟进分配给自己的咨询，不能转派 |
-| 管理员 `admin` | `/admin/` | 查看全部咨询、分派或取消分派，管理媒体草稿、发布与整站媒体回退 |
+| 销售人员 | `/admin/` | 按本人、部门或全域分别检查询盘与客户的读取、更新、分派权限。客户管理不创建登录身份 |
+| 媒体与通知管理人员 | `/admin/` | 媒体读取、上传、发布与通知管理权限独立判定，无需询盘读取权 |
 | 运维人员 | 主机上的 `ops` 命令 | 初始化素材、历史导入、删除、备份、隔离恢复。运维权限独立于网页角色 |
 
 ### 代码和运行边界
@@ -40,15 +40,15 @@ flowchart TB
 | 模块 | 职责 |
 | --- | --- |
 | [apps/web](../apps/web/src/) | Astro 7、Tailwind 3，页面读取[中文内容](../apps/web/src/content/zh.ts)和[构建配置](../apps/web/src/site.ts)。修改文案或页面结构需要重新构建 |
-| [apps/admin](../apps/admin/README.md) | React 19、esbuild。[请求入口](../apps/admin/src/api.ts)按会话组装咨询与媒体操作，共用[传输和错误处理](../apps/admin/src/http.ts)。输出 `index.html`、`main.js` 和 `main.css` |
+| [apps/admin](../apps/admin/README.md) | React 19、esbuild。[请求入口](../apps/admin/src/api.ts)按会话组装询盘、客户、媒体和提醒操作，共用[传输和错误处理](../apps/admin/src/http.ts)。输出 `index.html`、`main.js` 和 `main.css` |
 | [apps/contracts](../apps/contracts/admin.d.ts) | 管理端与服务共用的 TypeScript 类型，只参与编译。服务在运行时校验输入和权限，显式选择返回字段，由契约测试核对字段集合 |
-| [apps/inquiry-api](../apps/inquiry-api/src/app.ts) | Node.js 22、Fastify 5。注册会话、咨询、媒体和就绪路由，和[运维 CLI](../apps/inquiry-api/src/ops.ts)共用数据层 |
+| [apps/inquiry-api](../apps/inquiry-api/src/app.ts) | Node.js 22、Fastify 5。注册会话、咨询、客户、媒体、提醒和就绪路由，和[运维 CLI](../apps/inquiry-api/src/ops.ts)共用数据层 |
 
 [服务进程](../apps/inquiry-api/src/server.ts)只监听 `127.0.0.1`，端口默认 `4175`。三种运行环境的入口有区别。
 
 - **本地联调**使用 `http://localhost:端口`。[预览路由](../apps/inquiry-api/src/preview.ts)同时提供站内版页面、管理端、活动媒体和 API。
 - **受限站**分开访客和管理入口。[主机验收](../ops/restricted/receiver.py)要求访客入口访问 `/admin/` 和 `/api/admin/me` 均返回 404，管理入口未登录访问 `/api/admin/me` 返回 401。
-- **独立部署方案**由 Nginx 提供静态页、受限的管理端和白名单内的活动媒体，只将 `/api/` 反向代理给服务。`/ready` 只供回环地址检查，禁止对外转发。
+- **正式分域部署**按[部署手册](../apps/inquiry-api/README.md#分域部署)分别指定访客与管理实例的精确来源并限定代理白名单。两个服务核对同一公开站目录，`/ready` 只供回环检查。
 
 ## 公共服务发现
 
@@ -62,8 +62,8 @@ Astro 构建和本机 Fastify 预览共用[发现文档生成器](../apps/inquir
 
 | 路由 | 内容与交互 | 咨询入口或来源 |
 | --- | --- | --- |
-| `/` | 三幅首屏场景、视频播放控制、质检流程和能力介绍 | `home` |
-| `/products/` | 工业智能体、质检流程、研发中的手机中框检测场景 | `overview`、`scene` |
+| `/` | 三幅首屏场景、视频播放控制、质检流程、[图像到数据集示意](../apps/web/src/components/DataWorkflow.astro)和能力介绍 | `home` |
+| `/products/` | 工业智能体与数据管理平台分设 `#industrial-agent` 和 `#data-management`，手机中框检测仍标为研发中 | `overview`、`scene`、`data-management` |
 | `/tech/` | 关于我们、核心能力和团队介绍 | 仅页头 |
 | `/about/` | 联系我们、业务邮箱和办公地址 | `contact` |
 | `/inquiry/` | 业务邮箱，站内版另有表单和成功回执 | 直接访问为 `direct` |
@@ -73,7 +73,7 @@ Astro 构建和本机 Fastify 预览共用[发现文档生成器](../apps/inquir
 
 ### 用例一　从产品页发起咨询
 
-`PUBLIC_INQUIRY_MODE` 在**构建时**决定[咨询按钮](../apps/web/src/components/CtaButton.astro)和媒体地址。默认 `legacy` 使用 `mailto:` 和 `/<slot>`，`onsite` 使用站内表单和 `/media/<slot>`。两版均保留业务邮箱。
+`PUBLIC_INQUIRY_MODE` 在**构建时**决定[咨询按钮](../apps/web/src/components/CtaButton.astro)和媒体地址。独立预览默认 `legacy` 使用 `mailto:` 和 `/<slot>`，`onsite` 使用站内表单和 `/media/<slot>`。两版均保留业务邮箱。
 
 ```mermaid
 sequenceDiagram
@@ -94,7 +94,7 @@ sequenceDiagram
     end
 ```
 
-六页的页头还会传 `header-index`、`header-products`、`header-tech`、`header-about`、`header-inquiry` 或 `header-privacy`。表单脚本将缺失或未知的 `from` 转为 `direct`。`overview` 预选「工业智能体」，`scene` 预选「手机中框外观缺陷检测」。用户可以改选，`source` 仍记录入口，`topic` 保存最终选择。
+六页的页头还会传 `header-index`、`header-products`、`header-tech`、`header-about`、`header-inquiry` 或 `header-privacy`。表单脚本将缺失或未知的 `from` 转为 `direct`。`overview` 预选「工业智能体」，`scene` 预选「手机中框外观缺陷检测」，`data-management` 预选「数据管理平台」。用户可以改选，`source` 仍记录入口，`topic` 保存最终选择。
 
 ## 接口约定
 
@@ -176,11 +176,11 @@ const inquiry = {
 | `version`、`consent` | `version` 必须匹配服务端 `PUBLIC_NOTICE_VERSION`，`consent` 必须为布尔值 `true` |
 | `name`、`company` | 必填字符串，上限分别为 60、120，去除首尾空白后不能为空 |
 | `contact` | 必填字符串，最多 160。邮箱或电话，电话去空格和连字符后为 7 至 15 位数字，可有前导 `+` |
-| `industry`、`topic`、`message` | 可选字符串，上限分别为 60、60、2000，缺失时保存空串。站内方向可留空，或选工业智能体、手机中框外观缺陷检测、商务合作、其他 |
+| `industry`、`topic`、`message` | 可选字符串，上限分别为 60、60、2000，缺失时保存空串。站内方向可留空，或选工业智能体、手机中框外观缺陷检测、数据管理平台、商务合作、其他 |
 
 [收件逻辑](../apps/inquiry-api/src/inbox.ts)用 `id` 对应数据库唯一列 `request`。内容指纹按 `source → name → company → contact → industry → topic → message → 告知版本` 的顺序计算。相同标识和相同规范化内容返回原编号，同一标识对应不同内容返回 `409 conflict`。浏览器仅在当前页面中复用上次相同提交的标识，修改内容再提交会换号，刷新也会丢失该标识。
 
-首次写入时 `created` 和 `consent` 都是接收时刻，`notice` 保存告知版本。`INQUIRY_WRITES=off` 使该接口在收件前返回 `503 paused`，已有咨询仍可跟进。新咨询不会生成通知任务。
+首次写入时 `created` 和 `consent` 都是接收时刻，`notice` 保存告知版本。`INQUIRY_WRITES=off` 使该接口在收件前返回 `503 paused`，已有咨询仍可跟进。默认关闭提醒。明确启用后，同一事务可追加一个内部事件，网页回执不等待外部服务。旧 delivery 和历史导入不会派生新提醒。
 
 ## 登录与会话
 
@@ -202,7 +202,7 @@ sequenceDiagram
     S-->>A: 设置 HttpOnly 会话 Cookie，跳回 /admin/
     A->>S: GET /api/admin/me
     S->>I: 在线核验会话、资源和动作
-    S-->>A: name、role、canUpdate、canMedia 和 csrf
+    S-->>A: 稳定员工标识、按动作计算的入口权限及 csrf
     A->>S: POST /api/admin/logout，附 Origin 和 CSRF
     S->>I: 撤销本次登录
     S-->>A: 清除 Cookie
@@ -214,14 +214,15 @@ sequenceDiagram
 
 ### 查询收件箱
 
-`GET /api/admin/inquiries?view=pending&page=1&source=scene` 查询来自检测场景的待处理咨询。`search` 按公司名做子串匹配，`status`、`owner`、`source` 精确匹配。`page` 从 1 开始，最大 99999，每页 15 条，先按 `created` 倒序，再按 `ref` 升序排列。
+`GET /api/admin/inquiries?view=pending&page=1&source=scene` 查询来自检测场景的待处理咨询。`search` 按公司名做子串匹配，`status`、`owner`、`department`、`source` 精确匹配。`page` 从 1 开始，最大 99999，每页 15 条，先按 `created` 倒序，再按 `ref` 升序排列。
 
-[查询服务](../apps/inquiry-api/src/inquiry-list.ts)先按角色限定可见记录，再计算四个视图的 `counts`，最后应用视图、筛选和分页。`total` 是筛选后的命中总数。例如，管理员有 20 条待处理咨询，其中 3 条来自 `scene`，则上例返回 `counts.pending = 20`、`total = 3`、`rows.length = 3`。
+[查询服务](../apps/inquiry-api/src/inquiry-list.ts)先按 IAM 返回的本人、部门及全域范围限定可见记录，再计算五个视图的 `counts`，最后应用视图、筛选和分页。`total` 是筛选后的命中总数。例如，管理员有 20 条待处理咨询，其中 3 条来自 `scene`，则上例返回 `counts.pending = 20`、`total = 3`、`rows.length = 3`。
 
 | `view` | 统计及筛选条件 |
 | --- | --- |
 | `total` | 全部可见记录，默认视图 |
 | `pending` | 状态为「待处理」 |
+| `assigned` | 已有指定负责人的记录 |
 | `mine` | 负责人为本人，排除「已归档」「无效」 |
 | `overdue` | 到期时间早于当前时刻，排除「已归档」「无效」 |
 
@@ -231,7 +232,7 @@ sequenceDiagram
 
 ```ts
 type InquiryStatus = "待处理" | "已联系" | "跟进中" | "已归档" | "无效"
-type Assignment = { status: InquiryStatus, owner: string | null, due: number | null }
+type Assignment = { status: InquiryStatus, owner: string | null, department: string | null, due: number | null }
 type Inquiry = Assignment & {
   ref: string, created: number, company: string, topic: string, source: string,
   state: string | null
@@ -239,20 +240,21 @@ type Inquiry = Assignment & {
 type InquirySummary = Inquiry & { masked: string }
 type InquiryList = {
   rows: InquirySummary[], total: number,
-  counts: { total: number, pending: number, mine: number, overdue: number },
+  counts: { total: number, pending: number, assigned: number, mine: number, overdue: number },
   states: InquiryStatus[], owners: string[], sources: Record<string, string>
 }
-type FollowUp = Assignment & { ref: string, actor: string, at: number, note: string }
+type FollowUp = Assignment & { ref: string, actor: string, at: number, note: string, previous_owner: string | null, previous_department: string | null }
 type InquiryDetail = Inquiry & {
   name: string, contact: string, industry: string, message: string,
   version: number, history: FollowUp[],
+  link?: { customer: string, name: string, contact: string | null },
   notice: string | null, consent: number | null,
   original_source?: string | null, batch?: string,
   attempt: number | null, next: number | null
 }
 ```
 
-- 列表只返回联系方式首字符加 `***` 的 `masked`。`owners` 对管理员列出首次登录过的 IAM 负责人标识，对业务成员只列自己。`sources` 将来源键映射到显示名，另含 `import`。
+- 列表只返回联系方式首字符加 `***` 的 `masked`。`owners` 只列本人及可见归属。具有全域读取和分派权限者可以选择已登记的负责人。输入稳定员工 ID 时仍须在线核验主部门及目标资格。`sources` 另含 `import`。
 - 详情包含原始联系方式和留言，`history` 按时间从新到旧返回每次跟进后的状态、归属和到期时间。导入记录可带原始来源和批次。
 - `status` 是业务状态。`state`、`attempt`、`next` 来自历史通知表，通常为空。兼容路由 `POST /api/admin/inquiries/{ref}/retry` 对有权访问该记录的管理员返回 `409 notifications_disabled`，对业务成员返回 403。
 
@@ -264,13 +266,14 @@ type InquiryDetail = Inquiry & {
 {
   "version": 1,
   "status": "跟进中",
-  "owner": "sales-demo",
+  "owner": "10101010-1010-4010-8010-101010101010",
+  "department": "20202020-2020-4020-8020-202020202020",
   "due": null,
   "note": "已分派，请确认需要检测的表面类型。"
 }
 ```
 
-`version` 必须等于刚读取的记录版本。`status` 可在五种状态间调整，允许重新打开已归档记录。`owner` 为列表中的 IAM 负责人标识或 `null`，`due` 为正整数毫秒或 `null`，`note` 可空且最多 2000 字符。**省略 `owner` 或 `due` 会按清空处理**，业务成员必须传回原负责人，只有管理员可以改派。
+`version` 必须等于刚读取的版本。分派使用真实目标员工 ID 和主部门 ID，取消分派显式传空负责人，省略负责人保持原值。只分派时保持现有状态和到期时间。写跟进时 `status` 必填，`due` 省略或传 null 清空计划，`note` 可空且最多 2000 字符。归档或标为无效会清空到期时间，可重新打开。
 
 ```mermaid
 sequenceDiagram
@@ -298,7 +301,15 @@ sequenceDiagram
     end
 ```
 
-[更新事务](../apps/inquiry-api/src/inquiry-record.ts)每次递增版本，追加 `events` 和 `audit`。任一步失败则回滚。越权读取或更新与记录不存在都返回 404，成员尝试改派自己可见的记录返回 `403 forbidden`。成功只返回 `{"ok":true}`，[管理界面](../apps/admin/src/inquiries/InquiryDialog.tsx)会重读详情，关闭弹窗时刷新列表。
+[更新事务](../apps/inquiry-api/src/inquiry-record.ts)每次递增版本，追加 `events` 和 `audit`。任一步失败则回滚。越权读取或更新与记录不存在都返回 404，缺少分派权限时尝试改派可见记录返回 `403 forbidden`。成功只返回 `{"ok":true}`，[管理界面](../apps/admin/src/inquiries/InquiryDialog.tsx)会重读详情，关闭弹窗时刷新列表。
+
+## 客户、联系人和内部待办
+
+[客户接口](../apps/inquiry-api/src/customers.ts)以独立的客户 ID 聚合多次咨询。只在获准范围内搜索重复线索，姓名、公司、联系方式都不触发自动合并。关联改动同时校验询盘与原、新客户。移除关系保留两端独立记录，更正联系人不回写原始咨询。处理人、部门和客户版本分别保存。联系人的名称、电话或邮件限详情展示，要求独立授权。
+
+[权限实现](../apps/inquiry-api/src/access.ts)在读取资源后获取实时决策。工作区授权代次变动后需重新登录。列表先应用读取范围，再筛选、分页及统计。详情在本地事务内复核版本。员工接口清单、业务字段和错误见[同源接口](../apps/inquiry-api/README.md#同源接口)，受控身份协议见[员工登录与权限](../apps/inquiry-api/README.md#员工登录与权限)。均排除于公开发现素材。
+
+[提醒配置](../apps/inquiry-api/src/alerts.ts)保存唯一业务事件和版本快照。[独立任务](../apps/inquiry-api/src/alert-worker.ts)核验目标、规则、号码、时效及配额后，向本机受控网关提交随机投递标识和固定模板。客户资料不会进入短信。只允许明确未受理的尝试退避重试，未知结果先按原通道对账。详见[关停和恢复步骤](../apps/inquiry-api/README.md#内部待办提醒)。
 
 ## 媒体管理
 
@@ -338,7 +349,7 @@ type Publication = { version: number, confirm: true, rights: string } & (
 
 ### 用例五　上传、预览并替换首页影片
 
-[上传服务](../apps/inquiry-api/src/media.ts)将文件流写入临时目录，按[真实格式](../apps/inquiry-api/src/media-processing.ts)处理后再次检查管理员会话，防止上传期间已退出或被停用的成员继续保存。上传完成只产生私有素材，管理员可切换桌面和手机预览，核对受影响的位置。
+[上传服务](../apps/inquiry-api/src/media.ts)将文件流写入临时目录，按[真实格式](../apps/inquiry-api/src/media-processing.ts)处理后再次检查会话与媒体权限，防止上传期间已退出或被停用的成员继续保存。上传完成只产生私有素材，管理员可切换桌面和手机预览，核对受影响的位置。
 
 | 文件 | 上传限制 | 入库前处理 |
 | --- | --- | --- |
@@ -395,13 +406,16 @@ sequenceDiagram
 
 ## 存储与恢复
 
-[数据层](../apps/inquiry-api/src/store.ts)使用 `node:sqlite`，当前 `user_version=3`，启用外键、WAL 和 `synchronous=FULL`。写事务使用 `BEGIN IMMEDIATE`。独立的 `DATA_DIR` 保存 `site.sqlite`、删除日志和媒体目录，不随代码版本切换，也不能整体暴露为静态目录。
+[数据层](../apps/inquiry-api/src/store.ts)使用 `node:sqlite`，当前 `user_version=4`，启用外键、WAL 和 `synchronous=FULL`。写事务使用 `BEGIN IMMEDIATE`。独立的 `DATA_DIR` 保存 `site.sqlite`、删除日志和媒体目录，不随代码版本切换，也不能整体暴露为静态目录。
 
 | 表 | 标识与关联 | 保存的内容 |
 | --- | --- | --- |
 | `users`、`sessions` | `users.name` 对应多个 `sessions.user` | 保留历史字段，停用账号行用于负责人外键，旧会话和角色不再用于授权 |
 | `inquiries` | 主键 `ref`，`request` 唯一，`owner` 可空并关联成员 | 提交指纹、联系信息、入口、告知和同意时间、当前跟进状态与记录版本 |
 | `events` | 每条咨询可有多行，按 `ref` 关联 | 操作人、时间、备注及当时的 `status/owner/due` |
+| `customers`、`contacts`、`links` | 一客户多联系人，每条咨询至多关联一个客户和该客户内的联系人 | 独立销售资料、版本、保留时间和授权依据 |
+| `recipients`、`alert_rules`、`alert_policy` | 受控号码、规则与单实例策略 | 加密号码、版本、启停、核验与有效期 |
+| `alerts`、`alert_attempts` | 每个业务修订的同类型事件唯一，一个事件可有多次明确的提交尝试 | 状态、原通道与期限，不保存客户资料或号码 |
 | `imports`、`delivery` | 每条咨询在各表最多一行 | 历史来源映射、导入批次及旧通知状态 |
 | `erased`、`audit` | 删除记录按 `ref` 唯一，审计按操作追加 | 删除来源摘要与时间。审计记录 `at/actor/action/subject/result`，与业务跟进历史分开 |
 | `assets`、`editions` | 素材 ID 和版本 ID 通过清单关联 | 文件元数据、完整清单 JSON、父版本、授权依据和活动标记，唯一索引限制最多一个活动版 |
@@ -466,7 +480,7 @@ sequenceDiagram
 
 ## 构建与交付
 
-[站点构建](../apps/inquiry-api/scripts/sites.mjs)分别生成 `site` 和 `legacy`，检查每版的六页、咨询链接、表单和媒体引用。演练使用 `preview` 告知和 180 天保留期。正式站内版要求核准的备案信息、告知版本和保留天数，前后端配置需一致。`PUBLIC_` 开头的配置应视作公开信息。
+[站点构建](../apps/inquiry-api/scripts/sites.mjs)分别生成 `site` 和 `legacy`，检查每版的六页、咨询链接、表单和媒体引用。演练使用 `preview` 告知和 180 天保留期。正式两版均要求核准的备案信息、告知版本和保留天数，前后端配置需一致。`PUBLIC_` 开头的配置应视作公开信息。
 
 演练显式清空两个交付目录的客户登录配置，并独立构建 `portal-preview`。[导航测试](../apps/inquiry-api/browser/navigation.mjs)覆盖桌面、900 像素菜单切换、窄屏、短屏、键盘和无脚本跳转。测试地址和预览目录不进入交付包。启用正式入口时按[客户登录说明](../apps/web/README.md#客户登录与本机联调)配置 HTTPS 源再构建。
 

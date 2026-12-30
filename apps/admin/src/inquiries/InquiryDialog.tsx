@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, type FormEvent } from 'react'
 import type { FollowUp, InquiryDetail, InquiryList } from '../../../contracts/admin'
 import { type AdminApi, errorMessage } from '../api'
 import { formatDate, parseDue, staffName } from '../format'
+import { LinkCustomer } from '../sales/LinkCustomer'
 import { FollowUpForm } from './FollowUpForm'
 
 type Props = {
@@ -50,13 +51,23 @@ export function InquiryDialog({ id, api, list, close }: Props) {
     setSaving(true)
     setError('')
     try {
-      await api.followUp(id, {
+      const assignment = {
         version: item.version,
-        owner: data.has('owner') ? String(data.get('owner')) : item.owner,
-        status: String(data.get('status')),
-        note: String(data.get('note') ?? ''),
-        due: parseDue(String(data.get('due') ?? '')),
-      })
+        owner: data.has('owner')
+          ? String(data.get('target') || data.get('owner') || '').trim() || null
+          : item.owner,
+        department: data.has('owner')
+          ? String(data.get('department') || '').trim() || null
+          : item.department,
+      }
+      if (!api.canUpdate) await api.assign(id, assignment)
+      else
+        await api.followUp(id, {
+          ...assignment,
+          status: String(data.get('status')),
+          note: String(data.get('note') ?? ''),
+          due: parseDue(String(data.get('due') ?? '')),
+        })
       refresh()
     } catch (error) {
       setSaving(false)
@@ -94,14 +105,18 @@ export function InquiryDialog({ id, api, list, close }: Props) {
               ? '隐私告知 ' + item.notice + ' · ' + formatDate(item.consent)
               : '历史记录 · 无可核实的同意时间'}
           </small>
-          <p>自动通知未启用，请在后台查看新咨询。</p>
+          <p>访客只会看到网页回执。请在后台记录跟进情况。</p>
+          {api.canCustomers && (
+            <LinkCustomer key={'link-' + item.version} api={api} item={item} refresh={refresh} />
+          )}
 
-          {api.canUpdate && (
+          {(api.canUpdate || api.role === 'admin') && (
             <FollowUpForm
               key={item.version}
               item={item}
               list={list}
               saving={saving}
+              canEdit={api.canUpdate}
               canAssign={api.role === 'admin'}
               onSubmit={save}
             />
@@ -125,6 +140,13 @@ function FollowUpHistory({ history }: { history: FollowUp[] }) {
           <strong>
             {event.status} · {staffName(event.owner || '未分配')}
           </strong>
+          {(event.previous_owner !== event.owner ||
+            event.previous_department !== event.department) && (
+            <small>
+              交接前 {staffName(event.previous_owner || '未分配')} ·{' '}
+              {event.previous_department || '无部门'} → {event.department || '无部门'}
+            </small>
+          )}
           <p>{event.note}</p>
           {event.due && <small>计划 {formatDate(event.due)}</small>}
         </article>
